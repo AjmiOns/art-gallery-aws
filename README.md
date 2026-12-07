@@ -20,6 +20,7 @@ Le projet comporte trois parties. **Ce README donne la vue d'ensemble ; le déta
 - [Architecture globale](#architecture-globale)
 - [Fonctionnalités](#fonctionnalités)
 - [Rôles et permissions](#rôles-et-permissions)
+- [Gestion des secrets](#gestion-des-secrets)
 - [Stack technique](#stack-technique)
 - [Structure du dépôt](#structure-du-dépôt)
 - [Démarrage rapide](#démarrage-rapide)
@@ -156,6 +157,48 @@ Le rôle est choisi à l'inscription (acheteur ou artiste). Le compte administra
 
 Les règles de la messagerie sont dans le [README du backend](backend/README.md#messagerie).
 
+## Gestion des secrets
+
+**Mécanisme retenu : SSM Parameter Store (SecureString), valeurs générées par Terraform.** Aucun secret n'est écrit à la main, dans le code, dans `user_data` ni dans Git.
+
+| Étape | Fonctionnement |
+|---|---|
+| Génération | Le module `secrets` crée 3 valeurs aléatoires (`random_password`) : mot de passe de la base, clé JWT, mot de passe administrateur |
+| Stockage | Chaque valeur est enregistrée dans SSM Parameter Store en `SecureString` (chiffrée) : `/art-gallery/db-password`, `/art-gallery/jwt-secret`, `/art-gallery/admin-password` |
+| Lecture | Au démarrage, chaque instance lit les 3 paramètres grâce au rôle IAM de l'instance (`LabRole`, vérifié dans le Learner Lab) et les écrit dans le `.env` de l'application. Le script n'utilise jamais `set -x` : rien n'est affiché dans les journaux |
+| Local | `backend/.env` et `frontend/.env.local` sont copiés depuis les fichiers `.example`, jamais commités |
+| Terraform | `terraform.tfvars` (non commité) ne contient que `unique_suffix`, `alarm_email` et les variables HTTPS. L'état est dans S3 (privé, chiffré, versionné) |
+
+**Pourquoi pas Secrets Manager ?** Il ne figure pas dans la liste de services du cahier des charges, il est payant, et Parameter Store (niveau standard) est gratuit.
+
+**Limite connue** : les valeurs générées apparaissent aussi dans l'état Terraform, d'où son stockage dans un bucket privé. Pour lire le mot de passe administrateur : `terraform output read_admin_password`.
+
+### Vérification dans l'historique Git
+
+Contrôle effectué le 7 décembre 2026 sur les 180 commits de `origin/main` :
+
+| Contrôle | Résultat |
+|---|---|
+| Fichiers `.env`, `*.tfvars`, `*.tfstate`, `*.sql` commités | Aucun (seuls `backend/.env.example` et `frontend/.env.local.example` existent) |
+| Clés AWS (`AKIA…`), jetons de session, clés Stripe (`sk_live_`, `sk_test_`, `whsec_`), jetons GitHub | Aucun. Les lignes `aws_secret_access_key=...` des README sont des exemples vides |
+| Valeurs par défaut dans `.env.example` | Valeurs d'exemple à changer en local ; en production, elles sont remplacées par les secrets SSM |
+| **Clé privée `infra/labsuser.pem`** | **Présente dans l'historique** : ajoutée le 21 octobre 2026, retirée du dépôt le 31 octobre (commit `acf3400`), mais toujours lisible dans les anciens commits |
+
+La clé `labsuser.pem` est la clé SSH du Learner Lab (environnement de test, sans donnée réelle). Par précaution, elle doit être considérée comme compromise :
+
+- [ ] régénérer la clé (télécharger une nouvelle `labsuser.pem` depuis AWS Academy, ou réinitialiser le lab) ;
+- [ ] facultatif : purger l'historique (`git filter-repo --path infra/labsuser.pem --invert-paths`), puis forcer le push et faire recloner l'équipe.
+
+Pour refaire le contrôle (Git Bash) :
+
+```bash
+# Fichiers sensibles ayant déjà existé dans l'historique
+git log --all --name-only --pretty=format: | sort -u | grep -Ei '\.env($|\.)|\.pem$|tfstate|\.tfvars$|\.sql$'
+
+# Motifs de clés dans le contenu de tous les commits
+git log --all -p -G'AKIA[0-9A-Z]{16}|BEGIN (RSA|OPENSSH|PRIVATE)|sk_live_|sk_test_[A-Za-z0-9]{10,}|whsec_|ghp_[A-Za-z0-9]{20,}' --pretty=format:'%h %s'
+```
+
 ## Stack technique
 
 | Couche | Technologie | Détail |
@@ -213,7 +256,7 @@ npm run seed -- --reset
 
 Ouvrez le site via `localhost` : une autre adresse est refusée par la politique CORS du backend.
 
-**Comptes de démonstration** (créés par le seed, mot de passe `Password123!`) : `artiste01@gallery.test`, `acheteur01@gallery.test`. L'administrateur est `admin@gallery.test` avec le mot de passe `ADMIN_PASSWORD` de votre `backend/.env` (`Admin1234!` par défaut).
+**Comptes de démonstration** : créés par le seed (identifiants dans `scripts/seed_artworks.py`). Le compte administrateur est créé au premier démarrage du backend avec `ADMIN_EMAIL` et `ADMIN_PASSWORD` de votre `backend/.env`.
 
 > **Windows PowerShell 5** : l'opérateur `&&` n'est pas reconnu. Utilisez `;` ou lancez les commandes une par une. Remplacez `cp` par `Copy-Item` si besoin.
 
