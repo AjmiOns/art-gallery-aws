@@ -6,3 +6,9 @@ Written automatically by destroy.sh and rebuild.sh.
 |---|---|---|---|
 | 2026-11-22 11:55 | rebuild.sh | 13m 23s | OK |
 | 2026-11-22 12:21 | destroy.sh | 4m 25s | LEFTOVERS found, delete manually |
+| 2026-11-24 11:53 | rebuild.sh | 0m 03s | FAILED |
+| 2026-11-24 11:57 | rebuild.sh | 0m 54s | FAILED |
+| 2026-11-24 12:01 | rebuild.sh | 0m 29s | FAILED |
+| 2026-11-24 12:04 | rebuild.sh | 0m 30s | FAILED |
+| 2026-11-24 12:18 | rebuild.sh | 13m 38s | OK |
+| 2026-11-24 21:07 | destroy.sh | 3m 16s | OK, nothing billable left |

@@ -11,3 +11,4 @@ Keep this section LAST in the file: destroy.sh appends one row at the end.
 | Date (UTC) | Member | Credit left (USD) | Everything destroyed? |
 |---|---|---|---|
 | 2026-11-22 12:22 | Hamza Arfaoui | 13.8 | no |
+| 2026-11-24 21:09 | Hamza Arfaoui | 15.7 | yes |
