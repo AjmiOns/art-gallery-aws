@@ -26,10 +26,10 @@ resource "aws_lb_target_group" "app" {
   health_check {
     path                = var.health_check_path
     matcher             = "200"
-    interval            = 15
+    interval            = 10
     timeout             = 5
     healthy_threshold   = 2
-    unhealthy_threshold = 3
+    unhealthy_threshold = 2
   }
 
   tags = { Name = "${var.name}-tg" }
