@@ -17,6 +17,7 @@ output "dashboard_name" {
 output "log_group_names" {
   value = {
     boot         = aws_cloudwatch_log_group.boot.name
+    system       = aws_cloudwatch_log_group.system.name
     nginx_access = aws_cloudwatch_log_group.nginx_access.name
     nginx_error  = aws_cloudwatch_log_group.nginx_error.name
     app          = aws_cloudwatch_log_group.app.name

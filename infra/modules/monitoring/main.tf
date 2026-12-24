@@ -4,6 +4,12 @@ resource "aws_cloudwatch_log_group" "boot" {
   tags              = var.tags
 }
 
+resource "aws_cloudwatch_log_group" "system" {
+  name              = "/${var.name}/system"
+  retention_in_days = var.log_retention_days
+  tags              = var.tags
+}
+
 resource "aws_cloudwatch_log_group" "nginx_access" {
   name              = "/${var.name}/nginx-access"
   retention_in_days = var.log_retention_days

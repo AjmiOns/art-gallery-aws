@@ -40,6 +40,7 @@ resource "aws_launch_template" "app" {
     ssm_jwt_secret         = var.ssm_jwt_secret
     ssm_admin_password     = var.ssm_admin_password
     log_group_boot         = var.log_group_boot
+    log_group_system       = var.log_group_system
     log_group_nginx_access = var.log_group_nginx_access
     log_group_nginx_error  = var.log_group_nginx_error
     log_group_app          = var.log_group_app

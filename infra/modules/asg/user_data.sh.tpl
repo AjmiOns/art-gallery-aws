@@ -34,6 +34,7 @@ cat > /etc/logrotate.d/art-gallery <<'ROTATE'
 ROTATE
 
 # initial_position is not supported by the agent config schema; do not add it
+dnf install -y rsyslog && systemctl enable --now rsyslog || echo "rsyslog setup failed; no system log"
 # ---- 1b. CloudWatch agent (non-fatal: LabInstanceProfile may lack Logs writes) ----
 CW_AGENT_CONFIG=/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
 if dnf install -y amazon-cloudwatch-agent; then
@@ -47,6 +48,11 @@ if dnf install -y amazon-cloudwatch-agent; then
           {
             "file_path": "/var/log/art-gallery-boot.log",
             "log_group_name": "${log_group_boot}",
+            "log_stream_name": "{instance_id}"
+          },
+          {
+            "file_path": "/var/log/messages",
+            "log_group_name": "${log_group_system}",
             "log_stream_name": "{instance_id}"
           },
           {

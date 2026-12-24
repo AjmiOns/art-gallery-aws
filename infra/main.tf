@@ -158,6 +158,7 @@ module "asg" {
   ami_id                 = var.ami_id
   tags                   = local.tags
   log_group_boot         = module.monitoring.log_group_names.boot
+  log_group_system       = module.monitoring.log_group_names.system
   log_group_nginx_access = module.monitoring.log_group_names.nginx_access
   log_group_nginx_error  = module.monitoring.log_group_names.nginx_error
   log_group_app          = module.monitoring.log_group_names.app
