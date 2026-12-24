@@ -225,7 +225,7 @@ variable "db_parameter_group_family" {
 variable "db_multi_az" {
   description = "RDS standby in the other AZ (doubles RDS hours: cost decision)"
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "db_backup_retention_days" {
