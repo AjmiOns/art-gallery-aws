@@ -10,6 +10,22 @@ if [[ ! "$admin_ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
 fi
 
 echo "Using $admin_ip/32 for bastion SSH access."
+if [[ -f terraform.tfvars ]]; then
+	tmp_file="$(mktemp)"
+	awk -v value="$admin_ip/32" '
+		^[[:space:]]*admin_cidr[[:space:]]*=/ && !found {
+			print "admin_cidr = \"" value "\""
+			found = 1
+			next
+		}
+		{ print }
+		END { if (!found) print "admin_cidr = \"" value "\"" }
+	' terraform.tfvars > "$tmp_file"
+	cat "$tmp_file" > terraform.tfvars
+	rm -f "$tmp_file"
+else
+	printf 'admin_cidr = "%s/32"\n' "$admin_ip" > terraform.tfvars
+fi
 ./scripts/precheck.sh
 time terraform apply -var="admin_cidr=${admin_ip}/32" "$@"
 ./scripts/backup-state.sh
