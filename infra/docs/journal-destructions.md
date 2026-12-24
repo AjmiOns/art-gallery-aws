@@ -12,3 +12,9 @@ Written automatically by destroy.sh and rebuild.sh.
 | 2026-11-24 12:04 | rebuild.sh | 0m 30s | FAILED |
 | 2026-11-24 12:18 | rebuild.sh | 13m 38s | OK |
 | 2026-11-24 21:07 | destroy.sh | 3m 16s | OK, nothing billable left |
+| 2026-12-07 17:41 | rebuild.sh | 17m 05s | OK |
+| 2026-12-07 18:35 | destroy.sh | 0m 30s | FAILED (terraform destroy) |
+| 2026-12-07 18:41 | destroy.sh | 4m 47s | OK, nothing billable left |
+| 2026-12-08 08:06 | rebuild.sh | 0m 03s | FAILED |
+| 2026-12-08 10:43 | rebuild.sh | 155m 43s | OK |
+| 2026-12-08 12:52 | destroy.sh | 4m 42s | OK, nothing billable left |

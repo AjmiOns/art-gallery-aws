@@ -121,7 +121,7 @@ fi
 
 # ---------------------------------------------------------------- 3. seed
 step "3/5 Database seed (seed/gallery.sql)"
-LOCAL_SEED="$REPO_ROOT/gallery.sql"
+LOCAL_SEED="$REPO_ROOT/infra/docs/gallery.sql"
 
 if [ "$REFRESH_SEED" -eq 1 ]; then
   command -v docker >/dev/null 2>&1 || die "--refresh-seed needs Docker (container art-gallery-db running)."
