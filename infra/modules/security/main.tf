@@ -37,21 +37,25 @@ resource "aws_security_group" "bastion" {
   name        = "${var.name}-bastion-sg"
   description = "Bastion: SSH from admin IP only"
   vpc_id      = var.vpc_id
+  tags        = { Name = "${var.name}-bastion-sg" }
+}
 
-  ingress {
-    description = "SSH from my IP"
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = [var.admin_cidr]
-  }
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-  tags = { Name = "${var.name}-bastion-sg" }
+resource "aws_vpc_security_group_ingress_rule" "bastion_ssh" {
+  security_group_id = aws_security_group.bastion.id
+  description       = "SSH from my IP"
+  cidr_ipv4         = var.admin_cidr
+  ip_protocol       = "tcp"
+  from_port         = 22
+  to_port           = 22
+}
+
+resource "aws_vpc_security_group_egress_rule" "bastion_to_app" {
+  security_group_id            = aws_security_group.bastion.id
+  description                  = "SSH to app instances only"
+  referenced_security_group_id = aws_security_group.app.id
+  ip_protocol                  = "tcp"
+  from_port                    = 22
+  to_port                      = 22
 }
 
 resource "aws_security_group" "app" {
