@@ -64,6 +64,11 @@ variable "db_subnet_cidrs" {
 variable "admin_cidr" {
   description = "Your public IP in CIDR form, e.g. 41.226.1.2/32 (SSH to bastion)"
   type        = string
+
+  validation {
+    condition     = can(cidrnetmask(var.admin_cidr)) && endswith(var.admin_cidr, "/32")
+    error_message = "admin_cidr must be a single IPv4 address ending in /32, e.g. 41.226.1.2/32."
+  }
 }
 
 variable "key_name" {
