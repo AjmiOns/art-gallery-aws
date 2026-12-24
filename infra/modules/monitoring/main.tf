@@ -39,6 +39,17 @@ resource "aws_sns_topic_subscription" "alarm_email" {
   endpoint  = var.alarm_email
 }
 
+resource "aws_autoscaling_notification" "app" {
+  group_names = [var.asg_name]
+  topic_arn   = aws_sns_topic.alarm_notifications.arn
+  notifications = [
+    "autoscaling:EC2_INSTANCE_LAUNCH",
+    "autoscaling:EC2_INSTANCE_TERMINATE",
+    "autoscaling:EC2_INSTANCE_LAUNCH_ERROR",
+    "autoscaling:EC2_INSTANCE_TERMINATE_ERROR",
+  ]
+}
+
 resource "aws_db_event_subscription" "database" {
   name             = "${var.name}-db-events"
   sns_topic        = aws_sns_topic.alarm_notifications.arn

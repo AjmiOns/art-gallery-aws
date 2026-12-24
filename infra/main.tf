@@ -145,6 +145,7 @@ module "monitoring" {
   alb_arn_suffix          = module.alb.alb_arn_suffix
   target_group_arn_suffix = module.alb.target_group_arn_suffix
   db_instance_identifier  = module.rds.identifier
+  asg_name                = module.asg.asg_name
   tags                    = local.tags
 }
 
