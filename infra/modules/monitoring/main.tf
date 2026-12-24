@@ -28,15 +28,70 @@ resource "aws_cloudwatch_log_group" "app" {
   tags              = var.tags
 }
 
+resource "aws_cloudwatch_log_group" "alarm_formatter" {
+  name              = "/aws/lambda/${var.name}-alarm-formatter"
+  retention_in_days = var.log_retention_days
+  tags              = var.tags
+}
+
+data "aws_iam_role" "lab" {
+  name = "LabRole"
+}
+
+data "archive_file" "alarm_formatter" {
+  type        = "zip"
+  source_file = "${path.module}/lambda/alarm_formatter.py"
+  output_path = "${path.root}/.terraform/alarm_formatter.zip"
+}
+
 resource "aws_sns_topic" "alarm_notifications" {
   name = "${var.name}-alarm-notifications"
   tags = var.tags
 }
 
+resource "aws_sns_topic" "alerts" {
+  name = "${var.name}-alerts"
+  tags = var.tags
+}
+
 resource "aws_sns_topic_subscription" "alarm_email" {
-  topic_arn = aws_sns_topic.alarm_notifications.arn
+  topic_arn = aws_sns_topic.alerts.arn
   protocol  = "email"
   endpoint  = var.alarm_email
+}
+
+resource "aws_lambda_function" "alarm_formatter" {
+  function_name    = "${var.name}-alarm-formatter"
+  role             = data.aws_iam_role.lab.arn
+  handler          = "alarm_formatter.lambda_handler"
+  runtime          = "python3.12"
+  timeout          = 10
+  filename         = data.archive_file.alarm_formatter.output_path
+  source_code_hash = data.archive_file.alarm_formatter.output_base64sha256
+
+  environment {
+    variables = {
+      ALERTS_TOPIC_ARN = aws_sns_topic.alerts.arn
+      COOLDOWN_SECONDS = "300"
+      NAME_PREFIX      = var.name
+    }
+  }
+
+  tags = var.tags
+}
+
+resource "aws_sns_topic_subscription" "alarm_lambda" {
+  topic_arn = aws_sns_topic.alarm_notifications.arn
+  protocol  = "lambda"
+  endpoint  = aws_lambda_function.alarm_formatter.arn
+}
+
+resource "aws_lambda_permission" "sns" {
+  statement_id  = "AllowExecutionFromSNS"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.alarm_formatter.function_name
+  principal     = "sns.amazonaws.com"
+  source_arn    = aws_sns_topic.alarm_notifications.arn
 }
 
 resource "aws_autoscaling_notification" "app" {
