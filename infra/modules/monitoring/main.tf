@@ -39,6 +39,15 @@ resource "aws_sns_topic_subscription" "alarm_email" {
   endpoint  = var.alarm_email
 }
 
+resource "aws_db_event_subscription" "database" {
+  name             = "${var.name}-db-events"
+  sns_topic        = aws_sns_topic.alarm_notifications.arn
+  source_type      = "db-instance"
+  source_ids       = [var.db_instance_identifier]
+  event_categories = ["availability", "failover", "failure", "low storage", "recovery"]
+  tags             = var.tags
+}
+
 resource "aws_cloudwatch_metric_alarm" "alb_unhealthy_hosts" {
   alarm_name          = "${var.name}-alb-unhealthy-hosts"
   alarm_description   = "ALB target group has at least one unhealthy target for one minute."
