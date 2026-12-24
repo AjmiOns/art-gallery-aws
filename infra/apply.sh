@@ -13,7 +13,7 @@ echo "Using $admin_ip/32 for bastion SSH access."
 if [[ -f terraform.tfvars ]]; then
 	tmp_file="$(mktemp)"
 	awk -v value="$admin_ip/32" '
-		^[[:space:]]*admin_cidr[[:space:]]*=/ && !found {
+		/^[[:space:]]*admin_cidr[[:space:]]*=/ && !found {
 			print "admin_cidr = \"" value "\""
 			found = 1
 			next
