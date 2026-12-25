@@ -112,7 +112,7 @@ Réseau, sécurité, déploiement, coûts et tests sont détaillés dans [`infra
 |---|---|
 | Site servi par nginx sur les instances, pas par CloudFront | Simple, une seule origine, dans la liste de services du cahier des charges |
 | HTTPS facultatif (`enable_https`) | La zone Route 53 et le certificat ACM sont créés une seule fois à la main : sans eux, le plan échoue avant de créer quoi que ce soit |
-| Un seul NAT Gateway | Budget de 50 USD (un second NAT doublerait une ligne importante) |
+| Un seul NAT Gateway, base mono-AZ | Budget de 50 USD (le NAT ou le Multi-AZ doublerait une ligne importante) |
 | Données créées sur AWS perdues à la destruction | RDS est supprimée : sauvegardez la base comme nouvelle copie de départ avant, voir [`infra/RDS.md`](infra/RDS.md) |
 | État Terraform dans S3 (versionné, verrouillage natif) | Une copie locale horodatée est faite après chaque `apply` (`state-backups/`) |
 

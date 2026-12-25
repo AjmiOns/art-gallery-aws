@@ -55,12 +55,12 @@ The margin to the 15-minute target (L1) is 1 min 37 s on the latest run, but RDS
 | Application Load Balancer | 1 | 0.0225 USD/h | 0.0225 |
 | ALB capacity units (low traffic) | about 1 | about 0.008 USD/h | 0.008 |
 | EC2 `t3.micro` (2 app + 1 bastion) | 3 | 0.0104 USD/h | 0.031 |
-| RDS `db.t3.micro` PostgreSQL, Multi-AZ | 1 | 0.036 USD/h (about 0.018 USD/h extra) | 0.036 |
+| RDS `db.t3.micro` PostgreSQL, single-AZ | 1 | 0.018 USD/h | 0.018 |
 | Public IPv4 addresses (NAT, bastion, 2 for the ALB) | 4 | 0.005 USD/h | 0.020 |
 | EBS gp3, 3 x 8 GB | 24 GB | 0.08 USD/GB-month | 0.003 |
 | RDS storage gp3, 20 GB | 20 GB | about 0.115 USD/GB-month | 0.003 |
 | VPC, subnets, route tables, security groups, S3 gateway endpoint, SSM standard parameters | | free | 0 |
-| **Total** | | | **about 0.168 USD/h** |
+| **Total** | | | **about 0.15 USD/h** |
 
 > Not in the hourly total: the Route 53 hosted zone (0.50 USD when created, then 0.50 USD per month, kept between sessions). The ACM public certificate and the ALB HTTPS listener add no hourly cost.
 
@@ -68,12 +68,12 @@ The margin to the 15-minute target (L1) is 1 min 37 s on the latest run, but RDS
 
 | Scenario | Estimate |
 |---|---|
-| One 2-hour session | about 0.336 USD |
-| 10 sessions of 3 hours | about 5.04 USD |
-| Left running one day | about 4.032 USD |
-| Left running one week | about 28 USD (more than half the credit) |
-| Left running one month | about 121 USD (more than the credit) |
-| Hours of running time the whole 50 USD buys | about 298 hours |
+| One 2-hour session | about 0.30 USD |
+| 10 sessions of 3 hours | about 4.50 USD |
+| Left running one day | about 3.60 USD |
+| Left running one week | about 25 USD (half the credit) |
+| Left running one month | about 110 USD (more than the credit) |
+| Hours of running time the whole 50 USD buys | about 330 hours |
 
 ### What stays between sessions
 
@@ -87,7 +87,7 @@ The margin to the 15-minute target (L1) is 1 min 37 s on the latest run, but RDS
 ### Where the money goes and how to reduce it
 
 - **NAT Gateway + public IPv4 + ALB** are about 60% of the hourly cost and are billed even with zero traffic. Destroying at the end of each session is the biggest saving.
-- **Multi-AZ RDS** is enabled for high availability at an extra cost of about 0.018 USD/h. A second NAT would add 0.045 USD/h and is not enabled (budget decision).
+- **Multi-AZ RDS** would add about 0.018 USD/h. A second NAT would add 0.045 USD/h. Neither is enabled (budget decision).
 - Cost of the deployment options not chosen: EKS would add about 0.10 USD/h for the control plane alone, more than the whole database and compute together.
 
 ### Check what was actually spent

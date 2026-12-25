@@ -40,7 +40,7 @@ Editable source: `images/architecture-v3.drawio` (draw.io).
 | 1 | DNS | Customer asks Route 53 for `gallery.<your-domain>` (alias A record to the ALB). The registrar (Namecheap) only holds the NS delegation to the four Route 53 name servers. Route 53 is **not** in the traffic path |
 | 2 | Web traffic | Customer, HTTPS :443, Internet Gateway, ALB (spans public subnets 1 and 2). The ACM certificate is attached to the HTTPS listener, :80 redirects with 301, target health check `/api/health` |
 | 3 | Application | ALB to the Auto Scaling Group (min 2, max 3, CPU target 60%, one instance per AZ in the private app subnets): nginx :80 serves the site and proxies `/api` to Node.js :3001 |
-| 4 | Database | App instances to RDS PostgreSQL 16 on :5432 (only from `app-sg`). Multi-AZ is enabled for high availability, encrypted, 7-day backups, private DB subnets with no internet route. It adds about 0.018 USD/h |
+| 4 | Database | App instances to RDS PostgreSQL 16 on :5432 (only from `app-sg`). Single-AZ, encrypted, 7-day backups, private DB subnets with no internet route. The standby in DB subnet 2 is optional (Multi-AZ is a cost decision, off by default) |
 | 5 | Admin | Admin IP (`/32`) to the bastion on :22 (public subnet 1), then to the app instances on :22 (only from `bastion-sg`) |
 | 6 | Outbound | App instances to the NAT Gateway (Elastic IP, AZ a) to the Internet Gateway, for `dnf` and `npm` only |
 | 7 | S3 | App instances to S3 through the free S3 gateway endpoint (artifacts, images, seed), no NAT traffic |
@@ -178,7 +178,7 @@ For HTTPS, do the one-time Route 53 and ACM setup first: [docs/https.md](docs/ht
 Full table: [docs/known-limits.md](docs/known-limits.md).
 
 - **Single NAT (AZ a).** If AZ a fails, instances in AZ b lose outbound access (`dnf`, `npm`, SSM at boot). User traffic through the ALB is not affected. Accepted for cost.
-- **Multi-AZ database.** RDS Multi-AZ is enabled for high availability at an extra cost of about 0.018 USD/h. Data is restored from the seed after a destroy.
+- **Single-AZ database.** The application tier is highly available, the database is not unless the optional standby is enabled (about +0.018 USD/h). Data is restored from the seed after a destroy.
 - **TLS ends at the ALB.** ALB to instance traffic is HTTP inside the VPC. TLS to PostgreSQL is off (`db_force_ssl = false`).
 - **Route 53 zone and ACM certificate are not in Terraform.** They survive every destroy by design. The zone costs about 0.50 USD per month: delete both at the end of the course.
 - **Secrets are also in the Terraform state**, which is why the state bucket is private, encrypted and versioned.
