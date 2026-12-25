@@ -110,7 +110,7 @@ resource "aws_db_event_subscription" "database" {
   sns_topic        = aws_sns_topic.alarm_notifications.arn
   source_type      = "db-instance"
   source_ids       = [var.db_instance_identifier]
-  event_categories = ["availability", "failover", "failure", "low storage", "recovery"]
+  event_categories = ["availability", "failover", "failure", "low storage", "notification", "recovery"]
   tags             = var.tags
 }
 
