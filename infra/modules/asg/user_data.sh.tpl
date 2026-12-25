@@ -242,6 +242,12 @@ http {
     server_name _;
     root /usr/share/nginx/html;
 
+    gzip on;
+    gzip_proxied any;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types application/json text/css application/javascript image/svg+xml;
+
     location /api/ {
       proxy_pass http://127.0.0.1:3001;
       proxy_set_header Host $host;
