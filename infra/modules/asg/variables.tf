@@ -6,6 +6,7 @@ variable "instance_profile" { type = string }
 variable "app_sg_id" { type = string }
 variable "app_subnet_ids" { type = list(string) }
 variable "target_group_arn" { type = string }
+variable "sqs_queue_url" { type = string }
 variable "tags" { type = map(string) }
 variable "log_group_boot" { type = string }
 variable "log_group_system" { type = string }

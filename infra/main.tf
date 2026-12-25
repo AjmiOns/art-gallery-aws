@@ -134,6 +134,12 @@ module "rds" {
   force_ssl              = var.db_force_ssl
 }
 
+module "queue" {
+  source = "./modules/queue"
+  name   = var.project
+  tags   = local.tags
+}
+
 module "monitoring" {
   source = "./modules/monitoring"
 
@@ -146,6 +152,7 @@ module "monitoring" {
   target_group_arn_suffix = module.alb.target_group_arn_suffix
   db_instance_identifier  = module.rds.identifier
   asg_name                = module.asg.asg_name
+  dlq_name                = module.queue.dlq_name
   tags                    = local.tags
 }
 
@@ -167,6 +174,7 @@ module "asg" {
   app_sg_id        = module.security.app_sg_id
   app_subnet_ids   = module.network.app_subnet_ids
   target_group_arn = module.alb.target_group_arn
+  sqs_queue_url    = module.queue.queue_url
 
   min_size                  = var.asg_min_size
   max_size                  = var.asg_max_size

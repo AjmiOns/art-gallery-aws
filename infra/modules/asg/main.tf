@@ -44,6 +44,7 @@ resource "aws_launch_template" "app" {
     log_group_nginx_access = var.log_group_nginx_access
     log_group_nginx_error  = var.log_group_nginx_error
     log_group_app          = var.log_group_app
+    sqs_queue_url          = var.sqs_queue_url
   }))
 
   # IMDSv2 only.
