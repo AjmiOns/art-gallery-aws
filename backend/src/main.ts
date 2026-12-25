@@ -6,6 +6,7 @@ import { UPLOAD_DIR } from './uploads/uploads.constants';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  app.enableShutdownHooks();
   app.setGlobalPrefix('api');
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.enableCors({ origin: (process.env.FRONTEND_URL ?? 'http://localhost:3000').split(',') });

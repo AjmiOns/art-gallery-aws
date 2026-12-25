@@ -5,6 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { Artwork } from '../artworks/artwork.entity';
 import { AuthUser } from '../common/current-user.decorator';
+import { QueueService } from '../queue/queue.service';
 import { Order } from './order.entity';
 
 @Injectable()
@@ -13,6 +14,7 @@ export class OrdersService {
     private readonly dataSource: DataSource,
     @InjectRepository(Order) private readonly orders: Repository<Order>,
     @InjectRepository(Artwork) private readonly artworks: Repository<Artwork>,
+    private readonly queue: QueueService,
   ) {}
 
   // Commande avec l'œuvre et les noms des deux parties (jamais leurs e-mails)
@@ -50,6 +52,12 @@ export class OrdersService {
         message: message?.trim() || null,
       }),
     );
+    await this.queue.publish('order.requested', {
+      orderId: order.id,
+      artworkId,
+      buyerId: user.userId,
+      sellerId: artwork.ownerId,
+    });
     return this.getOne(order.id, user);
   }
 
