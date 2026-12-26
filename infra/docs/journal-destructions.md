@@ -23,3 +23,6 @@ Written automatically by destroy.sh and rebuild.sh.
 | 2026-12-24 19:39 | rebuild.sh | 20m 25s | OK |
 | 2026-12-24 20:05 | destroy.sh | 6m 16s | OK, nothing billable left |
 | 2026-12-25 01:35 | destroy.sh | 4m 18s | OK, nothing billable left |
+| 2026-12-25 18:57 | rebuild.sh | 25m 17s | OK |
+| 2026-12-25 19:51 | rebuild.sh | 8m 53s | OK |
+| 2026-12-26 00:29 | destroy.sh | 4m 30s | OK, nothing billable left |
