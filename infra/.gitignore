@@ -52,3 +52,6 @@ Thumbs.db
 
 # --- Local tools ---
 *.zip
+
+k6-out/
+k6-result*.txt

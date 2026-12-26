@@ -179,6 +179,7 @@ JWT_SECRET=$JWT_SECRET
 ADMIN_PASSWORD=$ADMIN_PASSWORD
 S3_BUCKET=$BUCKET
 AWS_REGION=$REGION
+SQS_QUEUE_URL=${sqs_queue_url}
 FRONTEND_URL=${public_scheme}://${public_host}
 PUBLIC_API_URL=${public_scheme}://${public_host}
 EOF

@@ -184,6 +184,25 @@ resource "aws_cloudwatch_metric_alarm" "rds_high_cpu" {
   tags = var.tags
 }
 
+resource "aws_cloudwatch_metric_alarm" "dlq_not_empty" {
+  alarm_name          = "${var.name}-order-dlq-not-empty"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 1
+  metric_name         = "ApproximateNumberOfMessagesVisible"
+  namespace           = "AWS/SQS"
+  period              = 60
+  statistic           = "Maximum"
+  threshold           = 0
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alarm_notifications.arn]
+
+  dimensions = {
+    QueueName = var.dlq_name
+  }
+
+  tags = var.tags
+}
+
 resource "aws_cloudwatch_dashboard" "operations" {
   dashboard_name = "${var.name}-operations"
 
