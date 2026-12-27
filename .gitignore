@@ -40,3 +40,6 @@ gallery.sql
 *.sql
 *.dump
 infra/images/.$*.bkp
+# Python cache
+__pycache__/
+*.py[cod]
