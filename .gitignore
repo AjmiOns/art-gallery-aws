@@ -40,3 +40,8 @@ gallery.sql
 *.sql
 *.dump
 infra/images/.$*.bkp
+
+# Environnements virtuels Python
+venv/
+.venv/
+__pycache__/
