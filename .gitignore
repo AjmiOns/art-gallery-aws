@@ -45,3 +45,6 @@ infra/images/.$*.bkp
 venv/
 .venv/
 __pycache__/
+# Python cache
+__pycache__/
+*.py[cod]
