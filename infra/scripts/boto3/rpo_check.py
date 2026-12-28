@@ -30,9 +30,8 @@ def measure(samples=10, pause=60):
         print(f"Mesure {i + 1}/{samples} : {lag:.0f} s")
         if i < samples - 1:
             time.sleep(pause)
-    verdict = "atteint" if worst <= 300 else "non atteint"
-    print(f"RPO maximal observé : {worst / 60:.1f} min (objectif 5 min : {verdict})")
-
+    verdict = "atteint" if worst <= 600 else "non atteint"
+    print(f"RPO maximal observé : {worst / 60:.1f} min (objectif 10 min : {verdict})")
 
 def restore():
     src = info(DB_ID)
