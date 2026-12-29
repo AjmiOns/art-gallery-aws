@@ -1,0 +1,33 @@
+\chapter*{Remerciements}
+\addcontentsline{toc}{chapter}{Remerciements}
+\markboth{Remerciements}{Remerciements}
+Nous tenons à exprimer notre sincère gratitude à notre encadrant académique, M. Hamdi Chebbi, pour sa disponibilité, la clarté de ses exigences et le suivi attentif de ce travail. Ses remarques lors des séances intermédiaires nous ont aidés à orienter nos choix d’architecture et à les justifier.
+
+Nous remercions également les membres du jury pour l’honneur qu’ils nous font en évaluant ce projet, ainsi que l’ensemble du corps enseignant de TEK-UP pour la qualité de la formation dispensée, en particulier dans le module consacré aux architectures AWS.
+
+Enfin, nous remercions nos familles et nos amis pour leur soutien constant tout au long du semestre.
+
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+\markboth{Résumé}{Résumé}
+Ce projet porte sur une galerie d’art en ligne où les artistes publient et vendent leurs œuvres, et où les acheteurs les découvrent, contactent les artistes et les achètent. L’application, développée avec Next.js, NestJS et PostgreSQL, propose un catalogue avec recherche et filtres, des demandes d’achat, le paiement par carte, une messagerie, des abonnements avec commission dégressive et une interface bilingue.
+
+L’enjeu principal est l’infrastructure. Celle-ci est déployée sur AWS selon une architecture trois tiers répartie sur deux zones de disponibilité, entièrement décrite avec Terraform (70 ressources, 9 modules) et servie en HTTPS. Une seule commande la reconstruit après destruction : la reconstruction complète a été mesurée à 13 minutes et 23 secondes, pour un objectif de 15 minutes. La perte d’une instance est absorbée en 53 secondes, la base RDS est restaurable depuis un snapshot, et la supervision repose sur CloudWatch, SNS et une fonction Lambda. Un test de charge à 100 utilisateurs simultanés a donné un temps de réponse p95 de 1,08 s, sans aucune erreur, après activation de la compression gzip. Le coût de fonctionnement est d’environ 0,15 \$ par heure, et l’infrastructure est détruite après chaque séance.
+
+Le projet suit la méthode Scrum : 16 user stories, 104 points, deux releases et quatre sprints. Les 104 points planifiés sont livrés.
+
+\textbf{Mots-clés} : galerie d’art, AWS, Terraform, infrastructure as code, haute disponibilité, Scrum.
+
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+\markboth{Abstract}{Abstract}
+\begin{otherlanguage}{english}
+This project is an online art gallery where artists publish and sell their works, and where buyers browse, contact artists and purchase. The application, built with Next.js, NestJS and PostgreSQL, offers a searchable catalogue, purchase requests, card payment, messaging, subscriptions with a decreasing sales commission and a bilingual interface.
+
+The main focus is the infrastructure. It is deployed on AWS as a three-tier architecture across two availability zones, fully described with Terraform (70 resources in 9 modules) and served over HTTPS. A single command rebuilds it after destruction : a full rebuild was measured at 13 minutes 23 seconds against a 15-minute target. Losing an instance is absorbed in 53 seconds, the RDS database can be restored from a snapshot, and monitoring relies on CloudWatch, SNS and a Lambda function. A load test with 100 concurrent users gave a p95 response time of 1.08 s with no errors, once gzip compression was enabled. The running cost is about \$0.15 per hour, and the infrastructure is destroyed after each work session.
+
+The project follows Scrum: 16 user stories, 104 points, two releases and four sprints. All 104 planned points have been delivered.
+
+\textbf{Keywords} : art gallery, AWS, Terraform, infrastructure as code, high availability, Scrum.
+\end{otherlanguage}
+

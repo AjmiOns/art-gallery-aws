@@ -1,0 +1,68 @@
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english,french]{babel}
+\usepackage{tabularx}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\definecolor{navy}{HTML}{0F2C59}
+\definecolor{accent}{HTML}{FF9900} % AWS-inspired warm amber/gold
+\definecolor{softbg}{HTML}{F4F7FA}
+\usepackage{enumitem}
+\usepackage{tgtermes,tgheros,tgcursor}
+\usepackage[a4paper,left=2.9cm,right=2.4cm,top=2.6cm,bottom=2.4cm,headheight=15pt]{geometry}
+\usepackage[table]{xcolor}
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{accent}{HTML}{2E75B6}
+\definecolor{okgreen}{HTML}{1F7A4D}
+\usepackage{graphicx,float,array,longtable,booktabs,needspace,fancyvrb,enumitem,fancyhdr,titlesec,url,amsmath,textcomp}
+\usepackage[font={small,sf},labelfont={bf,color=navy},labelsep=colon]{caption}
+\usepackage[most]{tcolorbox}
+\usepackage[colorlinks=true,linkcolor=navy,citecolor=accent,urlcolor=accent]{hyperref}
+\addto\captionsfrench{\renewcommand{\contentsname}{Table des matières}\renewcommand{\listfigurename}{Table des figures}\renewcommand{\listtablename}{Liste des tableaux}\renewcommand{\figurename}{Fig.}\renewcommand{\tablename}{Tab.}\renewcommand{\bibname}{Webographie}}
+\frenchsetup{StandardLists=true}
+\newcommand{\thd}[1]{\sffamily\bfseries\color{white}#1}
+\newcommand{\ok}[1]{\textcolor{okgreen}{#1}}
+\newtcolorbox{infobox}{colback=accent!8,colframe=accent!8,borderline west={2pt}{0pt}{navy},sharp corners,breakable}
+\newtcolorbox{warnbox}{colback=orange!7,colframe=orange!7,borderline west={2pt}{0pt}{orange!80!black},sharp corners,breakable}
+\renewcommand{\arraystretch}{1.25}
+\setlength{\LTpre}{6pt}\setlength{\LTpost}{8pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\setlength{\emergencystretch}{3em}
+\setlist{itemsep=2pt}
+\setcounter{tocdepth}{2}\setcounter{secnumdepth}{3}
+% en-têtes
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\sffamily\small\color{navy}Art Gallery AWS}
+\fancyhead[R]{\sffamily\small\itshape\color{navy}\nouppercase{\leftmark}}
+\fancyfoot[C]{\sffamily\small\thepage}
+\renewcommand{\chaptermark}[1]{\markboth{#1}{}}
+% titres
+\titleformat{\chapter}[display]{\sffamily\bfseries\color{navy}}{\large\color{accent}\MakeUppercase{\chaptertitlename}~\thechapter}{6pt}{\Huge}[\vspace{4pt}\titlerule]
+\titleformat{name=\chapter,numberless}[display]{\sffamily\bfseries\color{navy}}{}{0pt}{\Huge}[\vspace{4pt}\titlerule]
+\titlespacing*{\chapter}{0pt}{0pt}{22pt}
+\titleformat{\section}{\sffamily\bfseries\Large\color{navy}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\sffamily\bfseries\large\color{accent}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\sffamily\bfseries\color{accent}}{\thesubsubsection}{0.6em}{}
+
+% titres sans mots coupés
+\titleformat{\chapter}[display]{\sffamily\bfseries\color{navy}\raggedright}{\large\color{accent}\MakeUppercase{\chaptertitlename}~\thechapter}{6pt}{\Huge}[\vspace{4pt}\titlerule]
+\titleformat{\section}{\sffamily\bfseries\Large\color{navy}\raggedright}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\sffamily\bfseries\large\color{accent}\raggedright}{\thesubsection}{0.6em}{}
+% figures : réduites un peu (jusqu'à 50 %) pour tenir juste après le texte qui les cite
+\newlength{\fitheight}\newlength{\fitnat}\newlength{\fitrest}\newsavebox{\fitbox}
+\newcommand{\fitfigure}[2]{\par
+  \sbox{\fitbox}{\includegraphics[width=#1\linewidth,height=0.72\textheight,keepaspectratio]{#2}}%
+  \setlength{\fitnat}{\dimexpr\ht\fitbox+\dp\fitbox\relax}%
+  \setlength{\fitheight}{\fitnat}%
+  \ifdim\pagegoal<\maxdimen
+    \setlength{\fitrest}{\dimexpr\pagegoal-\pagetotal-64pt\relax}%
+    \ifdim\fitrest<\fitnat
+      \ifdim\fitrest>0.5\fitnat \setlength{\fitheight}{\fitrest}\fi
+    \fi
+  \fi}
