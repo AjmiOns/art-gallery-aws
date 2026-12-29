@@ -1,0 +1,688 @@
+\chapter{Release 2 : qualité, résilience et livraison}
+
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+
+La release 2 compte 44 points répartis sur les sprints 3 et 4. Elle rend la plateforme observable, résiliente et démontrablement reconstructible : supervision et alertes, durcissement du réseau, gestion des secrets, haute disponibilité de la base, test de charge, perte d’instance, sauvegarde et restauration. Plusieurs de ces tests sont automatisés par des scripts Python Boto3, placés dans \texttt{infra/scripts/boto3/}. Les deux sprints sont clos et les 44 points sont livrés.
+
+
+
+\section{Sprint 3 : supervision, recherche et haute disponibilité}\label{sec:4.2}
+
+Les 18 points engagés sont terminés : la supervision (US-09), la recherche (US-10) et RDS Multi-AZ (US-12).
+
+\subsection{Supervision et alertes}\label{sec:4.2.1}
+
+L’agent CloudWatch envoie les journaux de démarrage, du système, de Nginx (accès et erreurs) et de l’application, conservés 7 jours. Quatre alarmes définies par Terraform surveillent les cibles en panne, les erreurs 5xx, le processeur de la base et la file SQS des messages en échec; les événements RDS et Auto Scaling sont aussi notifiés par e-mail.
+
+La chaîne d’alerte (Figure~\ref{fig:4.1}) passe par un premier sujet SNS; une fonction Lambda met alors en forme les alarmes, ignore la répétition d’un même état pendant 5 minutes, transmet les autres messages tels quels et publie sur un second sujet relié à l’adresse e-mail de l’équipe.
+
+\fitfigure{0.968}{figures/fig-4-1.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.968\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-1.pdf}
+\caption{Chaîne d’alerte}\label{fig:4.1}
+\end{figure}
+
+Les cinq groupes de journaux de l’application et celui de la fonction Lambda, tous créés par Terraform, apparaissent dans la console CloudWatch avec une rétention d’une semaine (Figure~\ref{fig:4.2}); les autres groupes appartiennent au compte du laboratoire.
+
+\fitfigure{0.946}{figures/fig-4-2.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.946\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-2.pdf}
+\caption{Groupes de journaux CloudWatch Logs}\label{fig:4.2}
+\end{figure}
+
+La Figure~\ref{fig:4.3} montre l’alarme des cibles en panne déclenchée pendant que les autres restent à l’état OK.
+
+\fitfigure{0.946}{figures/fig-4-3.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.946\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-3.pdf}
+\caption{Alarmes CloudWatch, dont une à l’état ALARM}\label{fig:4.3}
+\end{figure}
+
+Au repos, toutes les alarmes sont à OK, y compris celle de la file des messages en échec (Figure~\ref{fig:4.4}).
+
+\fitfigure{0.946}{figures/fig-4-4.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.946\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-4.pdf}
+\caption{Alarmes CloudWatch au repos, dont celle de la file SQS}\label{fig:4.4}
+\end{figure}
+
+Les deux alarmes «TargetTracking» sont créées automatiquement par l’Auto Scaling; les quatre autres sont définies par Terraform.
+
+Le script Boto3 \texttt{verify\_monitoring.py} contrôle automatiquement, après avoir vérifié la connexion au compte, que les quatre alarmes, le tableau de bord et le sujet SNS existent (Figure~\ref{fig:boto3-monitoring}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]{figures/cloudwatch-monitoring-verification.png}
+\caption{Vérification de la supervision avec Boto3}\label{fig:boto3-monitoring}
+\end{figure}
+
+Un second script, \texttt{cloudwatch\_manager.py}, lit la moyenne et le maximum d’utilisation du processeur d’une instance sur la dernière heure (Figure~\ref{fig:boto3-cpu}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.4\textheight,keepaspectratio]{figures/cloudwatch-manager-script.png}
+\caption{Lecture des métriques CPU avec Boto3}\label{fig:boto3-cpu}
+\end{figure}
+
+Le courriel de la Figure~\ref{fig:4.5} indique l’alarme, la raison et l’heure du changement d’état (test T8).
+
+\fitfigure{0.848}{figures/fig-4-5.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.848\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-5.pdf}
+\caption{Notification d’alarme par e-mail (test T8)}\label{fig:4.5}
+\end{figure}
+
+L’alarme sur les erreurs 5xx a envoyé un courriel à son déclenchement puis au retour à la normale (Figure~\ref{fig:4.6}).
+
+\fitfigure{0.946}{figures/fig-4-6.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.946\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-6.pdf}
+\caption{Courriels de l’alarme \texttt{art-{}gallery-{}alb-{}target-{}5xx} (ALARM puis OK)}\label{fig:4.6}
+\end{figure}
+
+Un lancement d’instance suit la terminaison signalée (Figure~\ref{fig:4.7}), et chaque instance retirée donne lieu à un courriel de terminaison (Figure~\ref{fig:4.8}).
+
+\fitfigure{0.946}{figures/fig-4-7.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.946\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-7.pdf}
+\caption{E-mails Auto Scaling}\label{fig:4.7}
+\end{figure}
+
+\fitfigure{0.946}{figures/fig-4-8.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.946\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-8.pdf}
+\caption{Courriels de terminaison d’instance de l’Auto Scaling Group}\label{fig:4.8}
+\end{figure}
+
+Le tableau de bord \texttt{art-{}gallery-{}operations} réunit l’état des alarmes, la santé des cibles, le trafic et les métriques de la base (Figure~\ref{fig:4.9}).
+
+\fitfigure{0.946}{figures/fig-4-9.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.946\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-9.pdf}
+\caption{Tableau de bord CloudWatch \texttt{art-{}gallery-{}operations}}\label{fig:4.9}
+\end{figure}
+
+C’est le point de départ d’un diagnostic.
+
+\subsection{Durcissement du réseau}\label{sec:4.2.2}
+
+Chaque groupe de sécurité n’accepte que le trafic nécessaire, et les groupes sont chaînés : la base n’est joignable que depuis la couche applicative, elle-même joignable seulement depuis le répartiteur de charge ou le bastion (Figure~\ref{fig:4.10} et Tableau~\ref{tab:4.2}).
+
+\fitfigure{0.709}{figures/fig-4-10.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.709\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-10.pdf}
+\caption{Chaînage des groupes de sécurité}\label{fig:4.10}
+\end{figure}
+
+\needspace{13\baselineskip}
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.185\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.123\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.115\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.208\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.369\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|@{}}
+\caption{Règles des groupes de sécurité}\label{tab:4.2}\\
+\hline
+\rowcolor{navy}\thd{Groupe} & \thd{Sens} & \thd{Port} & \thd{Source ou cible} & \thd{Justification} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{navy}\thd{Groupe} & \thd{Sens} & \thd{Port} & \thd{Source ou cible} & \thd{Justification} \\ \hline
+\endhead
+\texttt{alb-{}sg} & Entrée & 80, 443 & Internet & Accès public, 80 redirigé vers HTTPS \\* \hline
+\texttt{alb-{}sg} & Sortie & 80 & \texttt{app-{}sg} & Requêtes et contrôle de santé \\* \hline
+\texttt{bastion-{}sg} & Entrée & 22 & IP admin /32 & Administration \\* \hline
+\texttt{bastion-{}sg} & Sortie & 22 & \texttt{app-{}sg} & Rebond SSH \\ \hline
+\texttt{app-{}sg} & Entrée & 80 & \texttt{alb-{}sg} & Trafic du répartiteur \\ \hline
+\texttt{app-{}sg} & Entrée & 22 & \texttt{bastion-{}sg} & Administration \\* \hline
+\texttt{app-{}sg} & Sortie & Tous & Internet & Paquets, S3, SSM, CloudWatch \\* \hline
+\texttt{db-{}sg} & Entrée & 5432 & \texttt{app-{}sg} & Application seulement \\ \hline
+\end{longtable}
+
+La Figure~\ref{fig:4.11} montre les groupes créés dans la console AWS, chacun avec sa description.
+
+\fitfigure{0.946}{figures/fig-4-11.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.946\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-11.pdf}
+\caption{Groupes de sécurité dans la console AWS (extrait)}\label{fig:4.11}
+\end{figure}
+
+\subsection{Gestion des secrets}\label{sec:4.2.3}
+
+Le mot de passe de la base, le secret JWT et le mot de passe administrateur initial sont générés par Terraform et stockés en \texttt{SecureString} dans SSM Parameter Store; ils figurent aussi dans l’état Terraform, conservé dans un bucket privé et chiffré. Les instances les lisent au démarrage grâce à leur rôle IAM, sans qu’aucun secret ne soit écrit dans le code, les scripts ou le dépôt. Lorsque la base est restaurée depuis la graine SQL, le compte administrateur provient de ce fichier.
+
+\begin{warnbox}
+\textbf{Incident de sécurité traité.} Une recherche de motifs de secrets (clés AWS, jetons de session, clés privées, mots de passe en clair) a été menée sur tous les commits de toutes les branches. Elle a détecté une clé SSH du Learner Lab (\texttt{labsuser.\allowbreak{}pem}), ajoutée par erreur lors d’une fusion. Cette clé appartient au bac à sable temporaire du laboratoire; elle a été retirée de toutes les branches avec \texttt{git filter-{}repo}. Le fichier \texttt{.\allowbreak{}gitignore} exclut désormais \texttt{*.\allowbreak{}pem}, \texttt{.\allowbreak{}env*}, \texttt{*.\allowbreak{}tfvars}, \texttt{*.\allowbreak{}tfstate} et \texttt{*.\allowbreak{}sql}. Les anciens commits ne subsistent que dans les références de pull requests de GitHub : le support GitHub n’a pas purgé ces références, car il recommande la rotation de l’identifiant plutôt que la réécriture de l’historique.
+\end{warnbox}
+
+L’historique a ensuite été nettoyé une seconde fois : les mots de passe de démonstration qui apparaissaient dans des fichiers d’exemple et dans le \texttt{README} ont été remplacés par des valeurs fictives, et les comptes de démonstration sont désormais partagés hors du dépôt, dans un fichier réservé à l’équipe. Aucun autre secret réel n’a été détecté.
+
+La Figure~\ref{fig:4.12} montre les trois secrets en \texttt{SecureString}, ainsi que les paramètres de délai de la fonction Lambda, de type texte simple.
+
+\fitfigure{0.946}{figures/fig-4-12.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.946\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-12.pdf}
+\caption{SSM Parameter Store : secrets en \texttt{SecureString}}\label{fig:4.12}
+\end{figure}
+
+\subsection{Haute disponibilité de la base}\label{sec:4.2.4}
+
+RDS Multi-AZ a été activé et une bascule forcée a duré environ 20 secondes d’après les événements RDS; les trois notifications ont été reçues (Figure~\ref{fig:4.13}).
+
+\fitfigure{0.946}{figures/fig-4-13.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.946\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-13.pdf}
+\caption{Courriels des événements RDS pendant la bascule : démarrage, arrêt puis redémarrage de l’instance}\label{fig:4.13}
+\end{figure}
+
+Le test a ensuite été automatisé avec le script \texttt{failover\_test.py} (Figure~\ref{fig:boto3-fo-code}), qui active temporairement Multi-AZ si nécessaire, force la bascule et interroge le site pendant l’opération.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]{figures/rds-failover-script.png}
+\caption{Extrait de \texttt{failover\_test.py}}\label{fig:boto3-fo-code}
+\end{figure}
+
+La base est passée de la zone \texttt{us-east-1b} à la zone \texttt{us-east-1a}, avec une coupure d’environ 14 secondes et 9 requêtes en échec (Figure~\ref{fig:boto3-fo-res}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.25\textheight,keepaspectratio]{figures/rds-failover-test-success.png}
+\caption{Résultat du test de bascule avec Boto3}\label{fig:boto3-fo-res}
+\end{figure}
+
+En revanche, la reconstruction complète avec Multi-AZ a pris 19 min 14 s pour le seul \texttt{terraform apply}, au-delà de l’objectif de 15 minutes. Multi-AZ a donc été désactivé : l’équipe a arbitré en faveur du délai de reconstruction (BNF de reconstruction) plutôt que de la tolérance à la panne d’une zone pour la base. Ce choix est consigné dans le Tableau~\ref{tab:2.11} et la limite est assumée à la conclusion.
+
+\subsection{Recherche et filtres}\label{sec:4.2.5}
+
+Le visiteur recherche les œuvres par mot-clé et les filtre par catégorie et par prix.
+
+La Figure~\ref{fig:4.14} présente les options de recherche, de filtrage et de tri du catalogue.
+
+\fitfigure{0.996}{figures/fig-4-14.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.996\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-14.pdf}
+\caption{Diagramme de cas d’utilisation : recherche et filtres}\label{fig:4.14}
+\end{figure}
+
+La Figure~\ref{fig:4.15} décrit le traitement d’une recherche et le cas sans résultat.
+
+\begin{figure}[H]
+\centering
+\makebox[\linewidth][c]{%
+    \includegraphics[width=1\linewidth,height=0.82\textheight,keepaspectratio]{figures/fig-4-15.pdf}%
+}
+\caption{Diagramme de séquence « Rechercher et filtrer les œuvres »}\label{fig:4.15}
+\end{figure}
+
+\subsection{Revue et rétrospective}\label{sec:4.2.6}
+
+Les 18 points engagés sont livrés. La principale leçon est que la haute disponibilité a un coût mesurable en durée de reconstruction : elle doit être arbitrée contre les contraintes du laboratoire.
+
+\section{Sprint 4 : validation et livraison}\label{sec:4.3}
+
+Ce sprint de 26 points est terminé : test de charge (US-13), pannes (US-14), documentation des décisions (US-15), test de bascule avec Boto3 (US-16) et livraison (US-17).
+
+\subsection{Test de charge}\label{sec:4.3.1}
+
+Le scénario k6 monte à 50 puis 100 utilisateurs virtuels pendant 10 minutes. Au premier essai, aucune des 22 923 requêtes n’a échoué, mais 95 \% des réponses arrivaient en 2,76 s, au-delà du seuil de 2 s. Le processeur restant sous 7 \%, le goulot n’était pas le calcul mais le volume de données transférées; la compression gzip a donc été activée dans Nginx. Au second essai, 9 780 parcours ont été terminés contre 7 641 au premier, et le temps de réponse p95 est descendu à 1,08 s avec 0 \% d’erreur (Tableau~\ref{tab:4.3}).
+
+\needspace{13\baselineskip}
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.575\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.266\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.159\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\caption{Résultats du test k6 avant et après la compression gzip}\label{tab:4.3}\\
+\hline
+\rowcolor{navy}\thd{Mesure} & \thd{Avant gzip} & \thd{Après gzip} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{navy}\thd{Mesure} & \thd{Avant gzip} & \thd{Après gzip} \\ \hline
+\endhead
+Requêtes terminées & 22 923 & 29 340 \\* \hline
+Parcours terminés & 7 641 & 9 780 \\* \hline
+Débit moyen (requêtes par seconde) & 38,0 & 48,7 \\* \hline
+Temps de réponse moyen & 706 ms & 333 ms \\ \hline
+Médiane & 303 ms & 184 ms \\ \hline
+p95 & 2 757 ms & 1 076 ms \\ \hline
+p99 & 5 427 ms & 2 169 ms \\ \hline
+Maximum & 13 893 ms & 5 376 ms \\ \hline
+Données reçues & 655 Mo & 515 Mo \\* \hline
+Taux d’erreur & 0 \% & 0 \% \\* \hline
+Seuil p95 inférieur à 2 s & Non atteint & Atteint \\ \hline
+\end{longtable}
+
+La Figure~\ref{fig:4.16} compare les temps de réponse avant et après la compression gzip.
+
+\fitfigure{0.946}{figures/fig-4-16.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.946\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-16.pdf}
+\caption{Temps de réponse avant et après la compression gzip}\label{fig:4.16}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\makebox[\linewidth][c]{%
+    \includegraphics[width=1.2\linewidth,height=0.42\textheight,keepaspectratio]{figures/fig-4-17.pdf}%
+}
+\caption{Test de charge k6 avant la compression gzip}\label{fig:4.17}
+\end{figure}
+
+Dans le second essai (Figure~\ref{fig:4.18}), le même scénario donne des temps plus bas, avec un p99 qui reste sous 3,5 s et un débit plus élevé pendant le palier à 100 utilisateurs.
+
+\begin{figure}[H]
+\centering
+\makebox[\linewidth][c]{%
+    \includegraphics[width=1.2\linewidth,height=0.42\textheight,keepaspectratio]{figures/fig-4-18.pdf}%
+}
+\caption{Test de charge k6 après la compression gzip}\label{fig:4.18}
+\end{figure}
+
+
+\subsection{Perte d’une instance}\label{sec:4.3.2}
+
+Après l’arrêt d’une instance, le service est revenu en 53 s environ et l’Auto Scaling Group a lancé une remplaçante (test T3). La Figure~\ref{fig:4.19} montre quelques échecs (code 000) avant le retour stable des réponses 200, ce qui correspond au délai de détection par le répartiteur.
+
+\fitfigure{0.55}{figures/fig-4-19.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.55\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-19.pdf}
+\caption{Contrôle de santé pendant la perte d’une instance}\label{fig:4.19}
+\end{figure}
+
+\subsubsection{Remplacement successif des deux instances}\label{sec:4.3.2.1}
+
+Le 26 décembre 2026, les deux instances d’origine ont été résiliées l’une après l’autre, la seconde une fois la première remplacée. La Figure~\ref{fig:4.20} montre les trois états successifs, avec deux cibles saines à chaque fois : la flotte entière a été renouvelée sans arrêt total du service (test T4).
+
+\fitfigure{0.60}{figures/fig-4-20.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.60\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-20.pdf}
+\caption{Cibles du répartiteur avant et après chaque remplacement}\label{fig:4.20}
+\end{figure}
+
+D’après les captures du jour, l’Auto Scaling Group a lancé les remplaçantes vers 14 h 11 puis 14 h 16 (UTC), et chaque lancement et chaque terminaison ont été notifiés par e-mail (Figures~\ref{fig:4.21} et~\ref{fig:4.22}).
+
+\fitfigure{0.946}{figures/fig-4-21.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.946\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-21.pdf}
+\caption{E-mails de lancement des instances de remplacement}\label{fig:4.21}
+\end{figure}
+
+La Figure~\ref{fig:4.22} montre les e-mails de terminaison des instances d’origine.
+
+\fitfigure{0.946}{figures/fig-4-22.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.946\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-22.pdf}
+\caption{E-mails de terminaison des instances d’origine}\label{fig:4.22}
+\end{figure}
+
+Le test a été répété le 28 décembre 2026 avec le script \texttt{health\_watch.py} (Figure~\ref{fig:boto3-hw-code}), qui affiche l’état des instances, de la base et de l’application (Figure~\ref{fig:boto3-hw-etat}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.45\textheight,keepaspectratio]{figures/health-watch-script.png}
+\caption{Extrait de \texttt{health\_watch.py}}\label{fig:boto3-hw-code}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.3\textheight,keepaspectratio]{figures/health-watch-status-check.png}
+\caption{État du système : deux instances saines, base disponible}\label{fig:boto3-hw-etat}
+\end{figure}
+
+Avec l’option \texttt{-{}-terminate}, le script résilie les instances une par une. Elles ont été remplacées en 116 s puis 117 s, sans aucun échec HTTP : 0 sur 18 requêtes à chaque remplacement (Figure~\ref{fig:boto3-hw-test}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{figures/health-watch-resilience-test.png}
+\caption{Remplacement successif des deux instances avec Boto3}\label{fig:boto3-hw-test}
+\end{figure}
+
+\subsection{File de messages SQS}\label{sec:4.3.3}
+
+Le service SQS fait partie des services acceptés en bonus par le cahier des charges. Lorsqu’une demande d’achat est créée, l’API publie un événement \texttt{order.\allowbreak{}requested} dans la file \texttt{art-{}gallery-{}order-{}events}. La file est chiffrée et l’API la lit par interrogation longue de 20 secondes. Un message traité sans succès trois fois est placé dans une file des messages en échec (DLQ), conservé 14 jours, et une alarme prévient par courriel dès que cette file n’est pas vide. La file est créée par un module Terraform dédié, son alarme par le module de supervision.
+
+La commande est enregistrée dans la base, et SQS prépare les traitements asynchrones. Aujourd’hui, le traitement se limite à la journalisation; c’est la base de futures notifications. La Figure~\ref{fig:4.23} montre deux événements reçus par l’API et journalisés dans CloudWatch, ce qui confirme la publication et la consommation.
+
+\fitfigure{0.946}{figures/fig-4-23.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.946\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-23.pdf}
+\caption{Événements SQS consommés par l’API (CloudWatch Logs)}\label{fig:4.23}
+\end{figure}
+
+\subsection{Revue et rétrospective}\label{sec:4.3.4}
+
+Les 26 points engagés sont livrés. La principale leçon du sprint est qu’il faut mesurer avant d’optimiser, comme l’a montré le test de charge.
+
+\section{Données, sauvegarde et restauration}\label{sec:4.4}
+
+Cette section correspond au livrable L5.
+
+\subsection{Buckets persistants}\label{sec:4.4.1}
+
+Deux buckets sont créés hors de Terraform, afin de survivre à la destruction de l’infrastructure. Le script \texttt{bootstrap.\allowbreak{}sh} qui les crée est idempotent : il peut être relancé sans effet de bord. Le Tableau~\ref{tab:4.4} distingue le bucket de l’état Terraform de celui des données.
+
+\begin{table}[H]
+\caption{Buckets S3 persistants}\label{tab:4.4}
+\begin{tabular}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.400\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.287\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.313\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\hline
+\rowcolor{navy}\thd{Bucket} & \thd{Contenu} & \thd{Protection} \\ \hline
+\texttt{art-{}gallery-{}tfstate-{}}\textit{suffixe} & État Terraform & Privé, chiffrement AES-256, versioning \\ \hline
+\texttt{art-{}gallery-{}data-{}}\textit{suffixe} & Artefacts, données SQL initiales et images & Privé, chiffrement AES-256 \\ \hline
+\end{tabular}
+\end{table}
+
+La Figure~\ref{fig:4.24} confirme que l’accès public est bloqué et que le chiffrement est actif.
+
+\fitfigure{0.896}{figures/fig-4-24.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.896\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-24.pdf}
+\caption{Création et vérification des buckets par bootstrap.sh}\label{fig:4.24}
+\end{figure}
+
+\subsection{Base de données RDS}\label{sec:4.4.2}
+
+La base est privée, chiffrée, accessible seulement depuis app-sg, avec des sauvegardes automatiques conservées 7 jours. Elle est mono-AZ pour limiter le coût et la durée de reconstruction, après l’essai en Multi-AZ (section~\ref{sec:4.2.4}). La Figure~\ref{fig:4.25} montre l’instance disponible dans la console AWS.
+
+\fitfigure{0.946}{figures/fig-4-25.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.946\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-25.pdf}
+\caption{Instance RDS PostgreSQL dans la console AWS}\label{fig:4.25}
+\end{figure}
+
+Le déploiement, lancé par apply.sh, dure 13 min 13 s et crée 68 ressources sans nom de domaine, contre 70 avec HTTPS (Figure~\ref{fig:4.26}).
+
+\fitfigure{0.996}{figures/fig-4-26.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.996\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-26.pdf}
+\caption{Fin du déploiement : 68 ressources créées en 13 min 13 s}\label{fig:4.26}
+\end{figure}
+
+Un script vérifie ensuite l’application et la base (Figure~\ref{fig:4.27}) : l’API répond, le catalogue contient 30 œuvres et l’instance est disponible, en PostgreSQL 16.13, avec 7 jours de sauvegarde.
+
+\fitfigure{0.652}{figures/fig-4-27.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.652\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-27.pdf}
+\caption{Vérification après déploiement : API, œuvres et base}\label{fig:4.27}
+\end{figure}
+
+\subsection{Panne simulée et alerte}\label{sec:4.4.3}
+
+Pour simuler une panne, l’instance RDS est arrêtée depuis la console : son statut passe à Stopping (Figure~\ref{fig:4.28}, à gauche).
+
+\fitfigure{0.996}{figures/fig-4-28.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.996\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-28.pdf}
+\caption{Arrêt de l’instance RDS (à gauche) et réponse 502 du site (à droite)}\label{fig:4.28}
+\end{figure}
+
+Pendant l’arrêt, le site répond 502 Bad Gateway (à droite).
+
+Les contrôles de santé de l’ALB échouent alors. L’alarme art-gallery-alb-unhealthy-hosts passe à l’état ALARM et envoie un courriel (Figure~\ref{fig:4.29}, en haut).
+
+\fitfigure{0.874}{figures/fig-4-29.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.874\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-29.pdf}
+\caption{Courriels de l’alarme (en haut) et de terminaison d’instances (en bas)}\label{fig:4.29}
+\end{figure}
+
+L’Auto Scaling Group retire les instances en échec et envoie un courriel de terminaison pour chacune (en bas).
+
+Le remplacement des instances ne rétablit pas le service tant que la base est arrêtée. L’équipe en retient deux mesures préventives : une alarme sur l’état de la base et un contrôle de santé qui distingue la panne d’une instance de celle de la base.
+
+\subsection{Restauration démontrée}\label{sec:4.4.4}
+
+\subsubsection{Restauration depuis un snapshot}
+
+Lors du test T6, un snapshot manuel a été créé, puis l’infrastructure détruite et reconstruite avec la variable db\_snapshot\_identifier. Les mêmes œuvres ont été retrouvées, au nombre de 199 (Figures~\ref{fig:4.30} et~\ref{fig:4.31}). Ce nombre diffère des 30 œuvres de la Figure~\ref{fig:4.27}, les deux contrôles portant sur des états différents des données.
+
+\fitfigure{0.942}{figures/fig-4-30.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.942\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-30.pdf}
+\caption{Base détruite, snapshot conservé}\label{fig:4.30}
+\end{figure}
+
+La Figure~\ref{fig:4.31} montre les données retrouvées après la restauration.
+
+\fitfigure{0.895}{figures/fig-4-31.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.895\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-31.pdf}
+\caption{Données retrouvées après restauration}\label{fig:4.31}
+\end{figure}
+
+Après la panne du 27 décembre, la reconstruction utilise également un snapshot : une nouvelle instance est créée (Figure~\ref{fig:4.32}), puis le site répond de nouveau et affiche le catalogue (Figure~\ref{fig:4.33}).
+
+\fitfigure{0.996}{figures/fig-4-32.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.996\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-32.pdf}
+\caption{Instance disponible avant la panne (à gauche), puis en création (à droite)}\label{fig:4.32}
+\end{figure}
+
+\fitfigure{0.996}{figures/fig-4-33.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.996\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-33.pdf}
+\caption{Site avant la panne (à gauche) et après la restauration (à droite)}\label{fig:4.33}
+\end{figure}
+
+La Figure~\ref{fig:4.34} résume le scénario de restauration.
+
+\fitfigure{0.962}{figures/fig-4-34.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.962\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-34.pdf}
+\caption{Scénario de restauration}\label{fig:4.34}
+\end{figure}
+
+Sans snapshot, la base est rétablie depuis la graine SQL : les données créées depuis celle-ci sont alors perdues.
+
+\subsubsection{Restauration à un instant donné avec Boto3}
+
+Le script \texttt{rpo\_check.py} (Figure~\ref{fig:boto3-rpo-code}) relève dix fois le retard du dernier point restaurable. Avec l’option \texttt{-{}-restore}, il crée ensuite une instance temporaire à partir de ce point, attend la vérification des données, puis la supprime.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{figures/rpo-check-script.png}
+\caption{Extrait de \texttt{rpo\_check.py}}\label{fig:boto3-rpo-code}
+\end{figure}
+
+Le 28 décembre 2026, le retard mesuré a varié de 182 s à 484 s (moyenne 333 s, maximum 8,1 min), sous l’objectif de 10 minutes. L’instance \texttt{art-{}gallery-{}db-{}pitr} a été restaurée puis supprimée (Figure~\ref{fig:boto3-restore}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.5\textheight,keepaspectratio]{figures/rds-restore-test.png}
+\caption{Mesure du RPO et restauration à un instant donné}\label{fig:boto3-restore}
+\end{figure}
+
+Avant la suppression, les deux bases ont été interrogées depuis une instance applicative : la base d’origine et la base restaurée contiennent chacune 199 œuvres et 22 utilisateurs (Figure~\ref{fig:boto3-restore-data}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.4\textheight,keepaspectratio]{figures/rds-restore-data-check.png}
+\caption{Comparaison de la base d’origine et de la base restaurée}\label{fig:boto3-restore-data}
+\end{figure}
+
+\section{Sécurité : synthèse et tests}\label{sec:4.5}
+
+Le Tableau~\ref{tab:4.5} synthétise les mesures de sécurité, par couche.
+
+\begin{table}[H]
+\centering
+\caption{Synthèse des mesures de sécurité}\label{tab:4.5}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.225\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.526\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.249\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\hline
+\rowcolor{navy}\thd{Domaine} & \thd{Mesure} & \thd{Preuve} \\ \hline
+Réseau & Base et serveurs applicatifs en sous-réseaux privés, groupes de sécurité chaînés & Tests T1, T2 \\ \hline
+Accès & Rôle IAM sur les instances, accès SSH uniquement par le bastion depuis l’IP de l’administrateur & Tableau~\ref{tab:4.2} \\ \hline
+Secrets & Générés par Terraform, stockés en \texttt{SecureString}, absents du dépôt & Figure~\ref{fig:4.12} \\ \hline
+Mots de passe & Hachage bcrypt & Figures~\ref{fig:4.35} et~\ref{fig:4.36} \\ \hline
+Paiement & Seules la marque et les quatre derniers chiffres de la carte sont conservés & Figure~\ref{fig:4.37} \\ \hline
+Transport & HTTPS sur le domaine, HTTP redirigé & Section~\ref{sec:3.3} \\ \hline
+Stockage & Buckets privés et chiffrés, chiffrement de la base et de la file SQS & Figure~\ref{fig:4.24} \\ \hline
+\end{tabular}
+\end{table}
+
+
+Les 22 mots de passe de la base sont hachés avec bcrypt (60 caractères). Le numéro complet de carte et le CVC ne sont jamais stockés. Les figures suivantes en apportent la preuve : hachage des 22 comptes (Figure~\ref{fig:4.35}), préfixe bcrypt et longueur de 60 caractères (Figure~\ref{fig:4.36}), et absence de toute valeur autre que quatre chiffres dans le champ de carte (Figure~\ref{fig:4.37}).
+
+\fitfigure{0.848}{figures/fig-4-35.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.848\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-35.pdf}
+\caption{Contrôle du hachage des mots de passe}\label{fig:4.35}
+\end{figure}
+
+\fitfigure{0.848}{figures/fig-4-36.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.848\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-36.pdf}
+\caption{Début des empreintes bcrypt}\label{fig:4.36}
+\end{figure}
+
+\fitfigure{0.848}{figures/fig-4-37.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.848\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-37.pdf}
+\caption{Contrôle des données de carte}\label{fig:4.37}
+\end{figure}
+
+\section{Exploitation et diagnostic}\label{sec:4.6}
+
+Le cahier des charges prévoit une épreuve d’exploitation : une panne non annoncée est injectée dans l’infrastructure, que l’équipe doit détecter, diagnostiquer et corriger avant d’écrire un rapport d’incident. Le Tableau~\ref{tab:4.6} associe chaque famille de pannes citée dans le cahier à son moyen de détection et à sa remédiation.
+
+\needspace{13\baselineskip}
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.231\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.280\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.489\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\caption{Guide de diagnostic des pannes courantes}\label{tab:4.6}\\
+\hline
+\rowcolor{navy}\thd{Panne} & \thd{Détection} & \thd{Remédiation} \\ \hline
+\endfirsthead
+\hline
+Instances terminées & Alarme des cibles en panne, courriels Auto Scaling & Aucune : l’ASG remplace (53 s mesurées) \\* \hline
+Règle de groupe de sécurité modifiée & Erreurs de connexion à la base dans les journaux, alarme 5xx & Revenir à la règle du code : \texttt{terraform apply} \\* \hline
+Chemin de santé du répartiteur altéré & Alarme des cibles en panne, tableau de bord & Corriger le chemin dans le code puis \texttt{terraform apply} \\* \hline
+Paramètre de connexion à la base altéré & Journal applicatif, \texttt{/\allowbreak{}api/\allowbreak{}health}, alarme 5xx & Relire le paramètre SSM, redémarrer le service \\* \hline
+Volume saturé par des journaux & Métriques de l’agent CloudWatch & Remplacer l’instance : l’ASG recrée une instance saine \\* \hline
+Objet S3 de démarrage supprimé & Réponse «fallback» de \texttt{/\allowbreak{}api/\allowbreak{}health}, journal de démarrage & Relancer \texttt{rebuild.\allowbreak{}sh} pour republier les artefacts \\* \hline
+Cible retirée de son groupe & Cibles saines inférieures à 2 & Réenregistrer la cible ou remplacer l’instance \\* \hline
+\end{longtable}
+
+La terminaison d’instances (section~\ref{sec:4.3.2}) et l’arrêt de la base (section~\ref{sec:4.4.3}) ont été observés réellement ; les autres lignes constituent le guide de diagnostic de l’équipe.
+
+Le principe commun est que l’état attendu est décrit en code : une dérive se corrige en réappliquant Terraform, et une instance défectueuse se remplace plutôt que de se réparer. Le rapport d’incident suit le plan : chronologie, détection, cause, correction, mesures préventives. Un exemple complet (arrêt de l’instance RDS \texttt{art-gallery-db}) est présenté en Annexe~\ref{sec:annexe-incident}.
+
+\section{Tests globaux et évaluation}\label{sec:4.7}
+
+\subsection{Tests réalisés}\label{sec:4.7.1}
+
+Le Tableau~\ref{tab:4.7} montre que tous les tests exécutés à ce jour sont réussis.
+
+\needspace{13\baselineskip}
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.106\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.740\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.154\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\caption{Tests réalisés}\label{tab:4.7}\\
+\hline
+\rowcolor{navy}\thd{Test} & \thd{Objet} & \thd{Résultat} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{navy}\thd{Test} & \thd{Objet} & \thd{Résultat} \\ \hline
+\endhead
+T1 & Base joignable depuis l’application seulement & \ok{Réussi} \\* \hline
+T2 & Serveurs applicatifs inaccessibles depuis Internet & \ok{Réussi} \\* \hline
+T3 & Sortie Internet par le NAT Gateway & \ok{Réussi} \\* \hline
+T4 & Résilience : remplacement d’une instance en 53 s & \ok{Réussi} \\ \hline
+T5 & Mise à jour progressive sans arrêt total & \ok{Réussi} \\ \hline
+T6 & Restauration depuis un snapshot & \ok{Réussi} \\ \hline
+T7 & Charge avec k6 (p95 : 2,76 s, puis 1,08 s avec gzip) & \ok{Réussi} \\ \hline
+T9 & Mots de passe et données de carte protégés & \ok{Réussi} \\ \hline
+T8 & Alarmes & \ok{Réussi} \\* \hline
+- & Bascule Multi-AZ (environ 20 s, puis 14 s avec Boto3) & \ok{Réussi} \\* \hline
+– & Remplacement des instances avec Boto3 (0 échec HTTP) & \ok{Réussi} \\* \hline
+– & Restauration à un instant donné avec Boto3 (données identiques) & \ok{Réussi} \\* \hline
+– & SSH vers une instance privée via le bastion & \ok{Réussi} \\ \hline
+\end{longtable}
+
+\subsection{Matrice de validation des objectifs}\label{sec:4.7.2}
+
+Le Tableau~\ref{tab:4.8} confronte les objectifs fixés au Tableau~\ref{tab:1.4} aux résultats obtenus.
+
+\begin{table}[H]
+\centering
+\caption{Objectifs et résultats obtenus}\label{tab:4.8}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.247\linewidth-2\tabcolsep-1.25\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.216\linewidth-2\tabcolsep-1.25\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.398\linewidth-2\tabcolsep-1.25\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.139\linewidth-2\tabcolsep-1.25\arrayrulewidth\relax}|@{}}
+\hline
+\rowcolor{navy}\thd{Objectif} & \thd{Cible} & \thd{Résultat} & \thd{Statut} \\ \hline
+Reconstruction & 15 min au plus & 13 min 23 s (mesure du 22/11) & \ok{Atteint} \\ \hline
+Perte de données & 10 min au plus & Maximum de 8,1 min sur 10 mesures ; restauration à un instant donné et par snapshot (T6) vérifiées & \ok{Atteint} \\ \hline
+Isolation réseau & Base et serveurs privés & Groupes chaînés, aucune IP publique côté application (T1) & \ok{Atteint} \\ \hline
+Secrets et données & Rien en clair & SSM, bcrypt, cartes tronquées & \ok{Atteint} \\ \hline
+Résilience & Tests T3 et T4 & 53 s, mise à jour sans arrêt total & \ok{Atteint} \\ \hline
+Charge & 50 puis 100 utilisateurs & 29 340 requêtes, 0 \% d’erreur, p95 à 1,08 s avec gzip & \ok{Atteint} \\ \hline
+Budget & 50 USD (Learner Lab) & Coût horaire d’environ 0,15 \$ ; destruction après chaque séance & \ok{Atteint} \\ \hline
+\end{tabular}
+\end{table}
+
+
+L’ensemble des objectifs est atteint.
+
+\subsection{Scénario de démonstration}\label{sec:4.7.3}
+
+La Figure~\ref{fig:4.38} présente le déroulement prévu devant le jury : la reconstruction en direct sert de démonstration de la reproductibilité, la destruction finale de la maîtrise du coût.
+
+\fitfigure{0.818}{figures/fig-4-38.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.818\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-38.pdf}
+\caption{Déroulement de la démonstration}\label{fig:4.38}
+\end{figure}
+
+\section{Bilan de la release 2}\label{sec:4.8}
+
+Les 44 points de la release 2 sont terminés et les 104 points du backlog sont livrés, soit 100 \%. La Figure~\ref{fig:4.39} montre que tous les points engagés ont été terminés.
+
+\fitfigure{1.000}{figures/fig-4-39.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.000\linewidth,height=\fitheight,keepaspectratio]{figures/fig-4-39.pdf}
+\caption{Points engagés et terminés par sprint}\label{fig:4.39}
+\end{figure}
+
+Le Tableau~\ref{tab:4.9} retient les difficultés rencontrées et ce que l’équipe en a tiré.
+
+\begin{table}[H]
+\caption{Difficultés rencontrées et enseignements}\label{tab:4.9}
+\begin{tabular}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.287\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.427\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.287\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\hline
+\rowcolor{navy}\thd{Difficulté} & \thd{Traitement} & \thd{Enseignement} \\ \hline
+Multi-AZ : reconstruction de 19 min 14 s & Retour en mono-AZ, limite assumée & Arbitrer disponibilité et délai \\ \hline
+p95 de 2,76 s sous charge & Compression gzip dans Nginx & Mesurer avant d’optimiser \\ \hline
+Clé \texttt{labsuser.\allowbreak{}pem} commitée & Purge de l’historique, \texttt{.\allowbreak{}gitignore} renforcé & Contrôler les secrets dès le premier commit \\ \hline
+Mots de passe de démonstration dans l’historique & Seconde purge, comptes partagés hors dépôt & Ne jamais documenter un mot de passe dans le dépôt \\ \hline
+Références de pull requests GitHub non purgées & Clé remplacée par une nouvelle paire ; l'ancienne n'est plus utilisée & Prévoir la rotation plutôt que la réécriture \\ \hline
+\end{tabular}
+\end{table}
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+La supervision, la recherche, la restauration depuis un snapshot et à un instant donné, la bascule, la perte d’instance et la tenue en charge sont validées. Les scripts Boto3 automatisent les principaux tests d’exploitation. La livraison comprend aussi la documentation des décisions et la préparation de la soutenance.

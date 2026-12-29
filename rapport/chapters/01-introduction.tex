@@ -1,0 +1,13 @@
+\chapter*{Introduction générale}
+\addcontentsline{toc}{chapter}{Introduction générale}
+\markboth{Introduction générale}{Introduction générale}
+
+Le numérique a transformé la manière de découvrir et d’acquérir des œuvres d’art. Selon le rapport Art Basel et UBS, les ventes mondiales du marché de l’art ont atteint environ 59,6 milliards de dollars en 2025, dont 9,2 milliards réalisés en ligne \cite{w1}. Pour un artiste indépendant, une galerie en ligne supprime les intermédiaires physiques; elle impose en contrepartie à son exploitant de garantir la disponibilité du service, la sécurité des paiements et la maîtrise des coûts.
+
+Ce projet porte sur une galerie d’art en ligne où les artistes publient et vendent leurs œuvres, et où les acheteurs les découvrent, contactent les artistes et les achètent. Il s’inscrit dans le projet de semestre «Déploiement d’une infrastructure trois tiers sur AWS» : l’objet évalué est l’infrastructure, l’application servant de charge de travail. Nous avons néanmoins développé une application complète, afin que l’infrastructure soit éprouvée par un usage réel.
+
+La problématique est la suivante : \textit{comment déployer une architecture trois tiers hautement disponible, de façon automatisée, reproductible et à coût maîtrisé, dans les limites d’un compte AWS Academy Learner Lab?}
+
+Pour y répondre, nous avons décrit toute l’infrastructure avec Terraform, réparti l’application sur deux zones de disponibilité derrière un équilibreur de charge, protégé les accès et les secrets, supervisé le système avec CloudWatch, puis mesuré ses performances et sa résilience. Le travail a été piloté avec la méthode Scrum, en quatre sprints regroupés en deux releases.
+
+Ce rapport comporte quatre chapitres. Le premier présente le contexte, les objectifs et la méthodologie. Le deuxième détaille les besoins, la modélisation et l’architecture. Le troisième décrit la release 1 (application et déploiement). Le quatrième décrit la release 2 (supervision, résilience, sauvegarde, sécurité, exploitation et évaluation). Une conclusion générale dresse le bilan et les perspectives; les annexes rassemblent les commandes d’exploitation, la structure du dépôt, la configuration et la matrice de conformité au cahier des charges.

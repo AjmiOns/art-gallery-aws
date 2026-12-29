@@ -1,0 +1,459 @@
+\chapter{Spécification des besoins et architecture}
+
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+
+Ce chapitre présente les concepts qui structurent le projet, les besoins fonctionnels et non fonctionnels, le backlog Scrum, le modèle de données, puis l’architecture AWS retenue, ses justifications et son coût.
+
+\section{Concepts fondamentaux}\label{sec:2.1}
+
+\subsection{Architecture trois tiers}\label{sec:2.1.1}
+
+Une architecture trois tiers sépare la présentation, la logique applicative et la persistance. Ici, Nginx sert le site statique, l’API Node.js porte la logique métier et PostgreSQL conserve les données. Chaque couche est placée dans un sous-réseau et derrière un groupe de sécurité distincts, de sorte que seul le point d’entrée soit exposé à Internet.
+
+\subsection{Haute disponibilité}\label{sec:2.1.2}
+
+Elle repose sur plusieurs zones de disponibilité, un équilibreur de charge et le remplacement automatique des instances défaillantes. Deux indicateurs la mesurent : le RTO (\textit{Recovery Time Objective}), délai de rétablissement du service, et le RPO (\textit{Recovery Point Objective}), perte de données tolérée.
+
+\subsection{Infrastructure as Code}\label{sec:2.1.3}
+
+Les ressources sont décrites dans des fichiers versionnés. Terraform permet de les créer, de les modifier et de les détruire de manière reproductible \cite{w6}. Le code décrit l’état souhaité; l’outil calcule les différences et les applique. L’infrastructure devient ainsi \textit{jetable} : elle se détruit après chaque séance pour limiter le coût et se reconstruit à l’identique par une seule commande.
+
+\section{Choix technologiques}\label{sec:2.2}
+
+L’application est composée de quatre ensembles réunis dans un dépôt Git. Le Tableau~\ref{tab:2.1} associe chaque composant à sa technologie et à son rôle.
+
+\begin{table}[H]
+\caption{Composants de la solution}\label{tab:2.1}
+\begin{tabular}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.247\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.294\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.459\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\hline
+\rowcolor{navy}\thd{Composant} & \thd{Technologie} & \thd{Rôle} \\ \hline
+Frontend & Next.js 15, React 19, TypeScript \cite{w7} & Interface web, exportée en fichiers statiques et servie par Nginx \\ \hline
+Backend & NestJS 10, TypeORM, Passport JWT, Stripe \cite{w8,w9} & API REST, règles métier, paiement, envoi des images vers S3 \\ \hline
+Base de données & PostgreSQL 16, Amazon RDS en production \cite{w10} & Utilisateurs, œuvres, commandes, paiements, messages, abonnements \\ \hline
+Infrastructure & Terraform, AWS CLI, scripts shell, Boto3 & Réseau, calcul, sécurité, supervision, destruction \\ \hline
+\end{tabular}
+\end{table}
+
+Le frontend est exporté en fichiers statiques puis servi par Nginx, qui relaie aussi les requêtes \texttt{/\allowbreak{}api} vers l’API de la même instance : l’équilibreur de charge est ainsi la seule origine, ce qui évite les problèmes de CORS et de contenu mixte.
+
+\section{Spécification des besoins}\label{sec:2.3}
+
+\subsection{Identification des acteurs}\label{sec:2.3.1}
+
+La plateforme distingue quatre types d’utilisateurs : le visiteur, l’acheteur, l’artiste et l’administrateur. Le rôle est choisi à l’inscription (acheteur ou artiste); le compte administrateur est créé au premier démarrage du backend. Les systèmes externes sont le service de paiement (Stripe en mode test, ou une passerelle simulée) et les services AWS.
+
+\subsection{Besoins fonctionnels}\label{sec:2.3.2}
+
+Le Tableau~\ref{tab:2.2} liste les besoins fonctionnels par acteur.
+
+\needspace{17\baselineskip}
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.112\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.247\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.641\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\caption{Besoins fonctionnels}\label{tab:2.2}\\
+\hline
+\rowcolor{navy}\thd{ID} & \thd{Acteur} & \thd{Besoin} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{navy}\thd{ID} & \thd{Acteur} & \thd{Besoin} \\ \hline
+\endhead
+BF-01 & Visiteur & Parcourir le catalogue par catégorie \\* \hline
+BF-02 & Visiteur & Rechercher et filtrer les œuvres (catégorie, prix, tri) \\* \hline
+BF-03 & Visiteur & Consulter le détail d’une œuvre \\* \hline
+BF-04 & Visiteur & Créer un compte et se connecter \\ \hline
+BF-05 & Acheteur & Envoyer une demande d’achat et suivre ses commandes \\ \hline
+BF-06 & Acheteur & Payer une commande acceptée et obtenir un reçu \\ \hline
+BF-07 & Acheteur & Échanger par messagerie avec les artistes \\ \hline
+BF-08 & Artiste & Publier, modifier et supprimer ses œuvres avec leurs images \\ \hline
+BF-09 & Artiste & Accepter ou refuser les demandes d’achat \\ \hline
+BF-10 & Artiste & Consulter son tableau de bord : ventes, commission, net reversé \\ \hline
+BF-11 & Administrateur & Gérer les utilisateurs et les catégories \\ \hline
+BF-12 & Administrateur & Modérer les contenus (œuvres, commandes) \\ \hline
+BF-13 & Administrateur & Consulter les statistiques, dont commissions et abonnements perçus \\* \hline
+BF-14 & Artiste & Souscrire à un abonnement (Gratuit, Premium, Pro) \\* \hline
+BF-15 & Tous & Changer la langue de l’interface (français, anglais) et le thème clair ou sombre \\ \hline
+\end{longtable}
+
+\subsection{Droits par rôle}\label{sec:2.3.3}
+
+Le contrôle d’accès repose sur le rôle de l’utilisateur. Le rôle et l’état du compte sont relus en base de données à chaque requête : une suspension ou un changement de rôle prend donc effet immédiatement. Le Tableau~\ref{tab:2.3} résume les droits.
+
+\needspace{13\baselineskip}
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.349\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.163\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.163\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.163\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.163\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|@{}}
+\caption{Droits par rôle}\label{tab:2.3}\\
+\hline
+\rowcolor{navy}\thd{Action} & \thd{Visiteur} & \thd{Acheteur} & \thd{Artiste} & \thd{Admin} \\ \hline
+\endfirsthead
+\hline
+Parcourir et rechercher les œuvres & oui & oui & oui & oui \\* \hline
+Demander l’achat d’une œuvre & – & oui & oui (pas la sienne) & – \\* \hline
+Payer une commande acceptée & – & oui & oui & – \\* \hline
+Publier, modifier, supprimer des œuvres & – & – & les siennes & toutes \\ \hline
+Accepter ou refuser une demande & – & – & ses œuvres & toutes \\ \hline
+Envoyer des messages & – & oui & oui & à tous \\* \hline
+Modifier son profil et son mot de passe & – & oui & oui & oui \\* \hline
+Statistiques, utilisateurs, catégories & – & – & – & oui \\ \hline
+\end{longtable}
+
+\subsection{Abonnements et commission}\label{sec:2.3.4}
+
+La plateforme prélève une commission sur chaque vente, dont le taux dépend du plan de l’artiste. Son taux, son montant et le net reversé sont figés dans chaque commande au moment du paiement : un changement de plan ne modifie pas les ventes passées. Le Tableau~\ref{tab:2.4} montre que la commission baisse lorsque l’abonnement monte.
+
+\begin{table}[H]
+\caption{Plans d’abonnement des artistes}\label{tab:2.4}
+\begin{tabular}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.185\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.209\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.209\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.211\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.185\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|@{}}
+\hline
+\rowcolor{navy}\thd{Plan} & \thd{Prix mensuel} & \thd{Prix annuel} & \thd{Commission} & \thd{Œuvres publiables} \\ \hline
+Gratuit & 0 TND & – & 15 \% & 10 \\ \hline
+Premium & 29 TND & 290 TND & 8 \% & 50 \\ \hline
+Pro & 79 TND & 790 TND & 3 \% & Illimité \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Besoins non fonctionnels}\label{sec:2.3.5}
+
+Le Tableau~\ref{tab:2.5} associe à chaque exigence non fonctionnelle un indicateur, une cible et le test qui la valide.
+
+\needspace{21\baselineskip}
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.116\linewidth-2\tabcolsep-1.25\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.247\linewidth-2\tabcolsep-1.25\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.452\linewidth-2\tabcolsep-1.25\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.185\linewidth-2\tabcolsep-1.25\arrayrulewidth\relax}|@{}}
+\caption{Besoins non fonctionnels}\label{tab:2.5}\\
+\hline
+\rowcolor{navy}\thd{ID} & \thd{Catégorie} & \thd{Exigence et cible} & \thd{Validation} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{navy}\thd{ID} & \thd{Catégorie} & \thd{Exigence et cible} & \thd{Validation} \\ \hline
+\endhead
+BNF-1 & Rétablissement & Reconstruction complète en 15 minutes ou moins & Section~\ref{sec:3.3.5} \\* \hline
+BNF-2 & Données & Perte de 10 minutes de données au maximum & Section~\ref{sec:4.4} \\* \hline
+BNF-3 & Charge & 50 utilisateurs simultanés, 100 en pointe, p95 sous 2 s & Section~\ref{sec:4.3.1} \\* \hline
+BNF-4 & Sécurité & Base et serveurs privés, aucun secret ni donnée sensible en clair & Section~\ref{sec:4.2.2} \\ \hline
+BNF-5 & Coût & Budget total de 50 \$ & Section~\ref{sec:2.6.6} \\* \hline
+BNF-6 & Résilience & Service maintenu à la perte d’une instance & Section~\ref{sec:4.3.2} \\* \hline
+BNF-7 & Observabilité & Panne diagnosticable depuis les tableaux de bord et les journaux & Section~\ref{sec:4.2.1} \\ \hline
+\end{longtable}
+
+\subsection{Diagramme de cas d’utilisation global}\label{sec:2.3.6}
+
+La Figure~\ref{fig:2.1} montre que les rôles héritent les uns des autres : l’utilisateur connecté hérite du visiteur, l’acheteur de l’utilisateur connecté, l’artiste de l’acheteur (un artiste peut aussi acheter, sauf ses propres œuvres), et l’administrateur de l’utilisateur connecté (il ne passe pas de commande).
+
+\fitfigure{1.000}{figures/fig-2-1.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[
+    width=1.15\linewidth,
+    height=0.85\textheight,
+    keepaspectratio
+]{figures/fig-2-1.pdf}
+\caption{Diagramme de cas d’utilisation global}
+\label{fig:2.1}
+\end{figure}
+La passerelle de paiement est représentée comme acteur secondaire.
+
+\section{Pilotage du projet avec Scrum}\label{sec:2.4}
+
+Le backlog compte 16 user stories pour 104 points. Toutes les stories sont terminées à la clôture du quatrième sprint.
+
+\subsection{Backlog produit}\label{sec:2.4.1}
+
+Le Tableau~\ref{tab:2.6} montre que toutes les stories du backlog produit sont terminées.
+
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.107\linewidth-2\tabcolsep-1.17\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.441\linewidth-2\tabcolsep-1.17\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.154\linewidth-2\tabcolsep-1.17\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.076\linewidth-2\tabcolsep-1.17\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.092\linewidth-2\tabcolsep-1.17\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.129\linewidth-2\tabcolsep-1.17\arrayrulewidth\relax}|@{}}
+\caption{Backlog produit}\label{tab:2.6}\\
+\hline
+\rowcolor{navy}\thd{ID} & \thd{User story (acteur : besoin)} & \thd{Priorité} & \thd{Pts} & \thd{Spr.} & \thd{État} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{navy}\thd{ID} & \thd{User story (acteur : besoin)} & \thd{Priorité} & \thd{Pts} & \thd{Spr.} & \thd{État} \\ \hline
+\endhead
+US-01 & Visiteur : je consulte la galerie et le détail d’une œuvre. & Must & 5 & 1 & \ok{\textbf{Fait}} \\ \hline
+US-02 & Utilisateur : je crée un compte et je me connecte. & Must & 8 & 1 & \ok{\textbf{Fait}} \\ \hline
+US-03 & Artiste : j’ajoute et je gère mes œuvres avec leurs images. & Must & 8 & 1 & \ok{\textbf{Fait}} \\ \hline
+US-04 & Utilisateur : je souscris à un abonnement. & Must & 8 & 1 & \ok{\textbf{Fait}} \\ \hline
+US-05 & Utilisateur : je change la langue de l’interface. & Should & 5 & 2 & \ok{\textbf{Fait}} \\ \hline
+US-06 & Admin : je gère les utilisateurs et les contenus. & Should & 5 & 2 & \ok{\textbf{Fait}} \\ \hline
+US-07 & Équipe : nous déployons l’application sur AWS avec Terraform. & Must & 13 & 2 & \ok{\textbf{Fait}} \\ \hline
+US-08 & Utilisateur : j’accède au site en HTTPS sur le domaine. & Must & 8 & 2 & \ok{\textbf{Fait}} \\ \hline
+US-09 & Équipe : nous supervisons le système avec des alarmes. & Should & 5 & 3 & \ok{\textbf{Fait}} \\ \hline
+US-10 & Visiteur : je filtre et je recherche des œuvres. & Could & 5 & 3 & \ok{\textbf{Fait}} \\ \hline
+US-12 & Équipe : nous activons RDS Multi-AZ et testons la bascule. & Should & 8 & 3 & \ok{\textbf{Fait}} \\ \hline
+US-13 & Équipe : nous validons la tenue en charge avec k6. & Must & 5 & 4 & \ok{\textbf{Fait}} \\ \hline
+US-14 & Équipe : nous simulons des pannes et rédigeons un rapport d’incident. & Must & 5 & 4 & \ok{\textbf{Fait}} \\ \hline
+US-15 & Équipe : nous justifions les services hors liste et documentons nos décisions. & Should & 3 & 4 & \ok{\textbf{Fait}} \\ \hline
+US-16 & Équipe : nous automatisons un test de bascule avec Boto3. & Could & 5 & 4 & \ok{\textbf{Fait}} \\ \hline
+US-17 & Équipe : nous livrons le rapport final et préparons la soutenance. & Must & 8 & 4 & \ok{\textbf{Fait}} \\ \hline
+\end{longtable}
+
+La numérotation conserve l’identifiant US-11 (passage à un NAT Gateway régional), retirée du périmètre pour respecter le budget; elle reste une perspective (chapitre « Conclusion générale »).
+
+\subsection{Critères d’acceptation}\label{sec:2.4.2}
+
+Chaque story est validée par un critère vérifiable, présenté dans le Tableau~\ref{tab:2.7}.
+
+\needspace{13\baselineskip}
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.117\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.584\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.299\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\caption{Critères d’acceptation des user stories}\label{tab:2.7}\\
+\hline
+\rowcolor{navy}\thd{ID} & \thd{Critère d’acceptation} & \thd{Preuve} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{navy}\thd{ID} & \thd{Critère d’acceptation} & \thd{Preuve} \\ \hline
+\endhead
+US-01 & Catalogue et fiche d’œuvre accessibles sans compte & Figure~\ref{fig:3.5} \\* \hline
+US-02 & Inscription avec choix du rôle, connexion par jeton JWT, mots de passe hachés & Section~\ref{sec:4.5} \\* \hline
+US-03 & Publication refusée au-delà du quota du plan; image stockée dans un bucket S3 privé & Figures~\ref{fig:3.6} \\* \hline
+US-04 & Plans Gratuit, Premium et Pro; commission figée dans chaque commande & Tableau~\ref{tab:2.4} \\ \hline
+US-05 & Interface disponible en français et en anglais & Section~\ref{sec:3.3} \\ \hline
+US-06 & L’administrateur gère utilisateurs, œuvres, commandes et catégories & Section~\ref{sec:3.3} \\ \hline
+US-07 & Une commande reconstruit l’infrastructure en 15 minutes ou moins & Section~\ref{sec:3.3.5} \\ \hline
+US-08 & Site servi en HTTPS, port 80 redirigé en 301 & Section~\ref{sec:3.3} \\ \hline
+US-09 & Au moins deux alarmes déclenchables, notifiées par e-mail & Section~\ref{sec:4.2.1} \\ \hline
+US-10 & Recherche et filtres par catégorie et par prix & Figure~\ref{fig:3.5} \\ \hline
+US-12 & Multi-AZ activé, bascule mesurée; retour en mono-AZ pour tenir le RTO & Section~\ref{sec:4.2.4} \\ \hline
+US-13 & p95 sous 2 s et 0 \% d’erreur à 100 utilisateurs & Section~\ref{sec:4.3.1} \\ \hline
+US-14 & Panne injectée détectée, diagnostiquée, rapport rédigé & Section~\ref{sec:4.6} \\ \hline
+US-15 & Services hors liste et décisions justifiés & Sections~\ref{sec:2.6.4}, 2.6.5 \\* \hline
+US-16 & Script Boto3 de test de bascule & Démonstration \\* \hline
+US-17 & Rapport final et soutenance & Ce document \\ \hline
+\end{longtable}
+
+\subsection{Planification des releases}\label{sec:2.4.3}
+
+Le Tableau~\ref{tab:2.8} répartit les quatre sprints sur deux releases; la Figure~\ref{fig:2.2} les place sur le calendrier.
+
+\begin{table}[H]
+\caption{Planification des releases et des sprints}\label{tab:2.8}
+\begin{tabular}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.148\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.123\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.406\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.123\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.200\linewidth-2\tabcolsep-1.2\arrayrulewidth\relax}|@{}}
+\hline
+\rowcolor{navy}\thd{Release} & \thd{Sprint} & \thd{Objectif} & \thd{Points} & \thd{Dates} \\ \hline
+Release 1 & 1 & Galerie, comptes, œuvres et images & 29 & 16/10–05/11 \\ \hline
+ & 2 & Abonnements, administration, AWS et HTTPS & 31 & 06/11–26/11 \\ \hline
+Release 2 & 3 & Supervision, recherche, haute disponibilité & 18 & 27/11–17/12 \\ \hline
+ & 4 & Validation, pannes, bascule et livraison & 26 & 18/12–26/12 \\ \hline
+\end{tabular}
+\end{table}
+
+\fitfigure{1.000}{figures/fig-2-2.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.000\linewidth,height=\fitheight,keepaspectratio]{figures/fig-2-2.pdf}
+\caption{Calendrier des releases et des sprints}\label{fig:2.2}
+\end{figure}
+
+Trois sprints de trois semaines; le sprint 4 est clos par anticipation le 26/12.
+
+\section{Modèle de données}\label{sec:2.5}
+
+Le diagramme de classes (Figure~\ref{fig:2.3}) décrit les utilisateurs, les œuvres, les catégories, les commandes, les paiements, les messages et les abonnements.
+
+\begin{figure}[H]
+\centering
+\makebox[\linewidth][c]{%
+    \includegraphics[width=1\linewidth,height=0.82\textheight,keepaspectratio]{figures/fig-2-3.pdf}%
+}
+\caption{Diagramme de classes de l’application}\label{fig:2.3}
+\end{figure}
+
+
+Une œuvre est disponible, réservée ou vendue. Une commande est en attente, acceptée, refusée, annulée ou payée. Les types énumérés sont placés à côté de leur classe. Les clés primaires et étrangères sont notées «PK» et «FK»; les relations portent leur multiplicité.
+
+Le Tableau~\ref{tab:2.9} décrit le rôle de chaque classe.
+
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.216\linewidth-2\tabcolsep-1.5\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.784\linewidth-2\tabcolsep-1.5\arrayrulewidth\relax}|@{}}
+\caption{Entités du modèle de données}\label{tab:2.9}\\
+\hline
+\rowcolor{navy}\thd{Classe} & \thd{Rôle et règles principales} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{navy}\thd{Classe} & \thd{Rôle et règles principales} \\ \hline
+\endhead
+\texttt{User} & Compte (acheteur, artiste ou administrateur), mot de passe haché, plan d’abonnement et fréquence de facturation \\* \hline
+\texttt{Artwork} & Œuvre publiée par un artiste : titre, prix, catégorie, image, état (disponible, réservée, vendue) \\* \hline
+\texttt{Category} & Catégorie du catalogue (peintures, décoration murale, art numérique, croquis), gérée par l’administrateur \\* \hline
+\texttt{Order} & Demande d’achat : états en attente, acceptée, refusée, annulée, payée; taux de commission, montant de commission et net reversé figés au paiement \\ \hline
+\texttt{Payment} & Paiement d’une commande : fournisseur (simulé ou Stripe en mode test), état, marque de la carte et quatre derniers chiffres uniquement \\ \hline
+\texttt{Message} & Échange entre deux utilisateurs, éventuellement lié à une œuvre \\* \hline
+\texttt{Subscription} & Abonnement d’un artiste : plan, fréquence, période, état \\* \hline
+\texttt{PlanDef} & Catalogue des plans (prix, commission, quota d’œuvres), défini à un seul endroit du code \\ \hline
+\end{longtable}
+
+La classe \texttt{User} est au centre du modèle.
+
+La Figure~\ref{fig:2.4} montre le cycle de vie d’une œuvre : disponible, réservée puis vendue.
+
+\fitfigure{0.996}{figures/fig-2-4.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.996\linewidth,height=\fitheight,keepaspectratio]{figures/fig-2-4.pdf}
+\caption{Diagramme d’états-transitions d’une œuvre}\label{fig:2.4}
+\end{figure}
+
+La Figure~\ref{fig:2.5} présente les états d’une commande et les transitions autorisées.
+
+\fitfigure{1.000}{figures/fig-2-5.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.000\linewidth,height=\fitheight,keepaspectratio]{figures/fig-2-5.pdf}
+\caption{Diagramme d’états-transitions d’une commande}\label{fig:2.5}
+\end{figure}
+
+\section{Architecture de la solution}\label{sec:2.6}
+
+La Figure~\ref{fig:2.6} montre les modules de l’API NestJS et les services externes utilisés.
+
+\fitfigure{0.996}{figures/fig-2-6.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.996\linewidth,height=\fitheight,keepaspectratio]{figures/fig-2-6.pdf}
+\caption{Diagramme de composants de l’application}\label{fig:2.6}
+\end{figure}
+
+\subsection{Architecture cloud}\label{sec:2.6.1}
+
+Un équilibreur de charge reçoit le trafic HTTPS et le distribue à un Auto Scaling Group de deux à trois instances \texttt{t3.\allowbreak{}micro} privées, exécutant Nginx et Node.js. La base RDS PostgreSQL est en sous-réseau privé. Un bastion limite l’administration SSH à l’adresse de l’administrateur, et CloudWatch avec SNS assure la supervision. Une file SQS prépare les traitements asynchrones des commandes. La Figure~\ref{fig:2.7} montre que les serveurs et la base restent en sous-réseaux privés.
+
+\fitfigure{1.15}{figures/fig-2-7.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[
+    width=1.15\linewidth,
+    height=0.9\textheight,
+    keepaspectratio
+]{figures/fig-2-7.pdf}
+\caption{Architecture AWS : trois tiers sur deux zones de disponibilité}
+\label{fig:2.7}
+\end{figure}
+
+\subsection{Topologie réseau}\label{sec:2.6.2}
+
+Le VPC \texttt{10.\allowbreak{}0.\allowbreak{}0.\allowbreak{}0/\allowbreak{}16} s’étend sur deux zones de disponibilité de la région \texttt{us-{}east-{}1}. Il comprend six sous-réseaux : deux publics (équilibreur de charge, bastion, NAT Gateway), deux applicatifs privés (instances) et deux privés pour la base de données. Trois tables de routage sont explicites. Les instances privées sortent vers Internet (paquets, S3, SSM, CloudWatch) par le NAT Gateway; l’accès à S3 passe aussi par un endpoint de passerelle gratuit, qui évite le NAT pour ce trafic.
+
+\subsection{Justification selon cinq axes}\label{sec:2.6.3}
+
+Le Tableau~\ref{tab:2.10} relie chaque choix d’architecture à un axe de qualité.
+
+\begin{table}[H]
+\caption{Justification de l’architecture selon cinq axes}\label{tab:2.10}
+\begin{tabular}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.232\linewidth-2\tabcolsep-1.5\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.769\linewidth-2\tabcolsep-1.5\arrayrulewidth\relax}|@{}}
+\hline
+\rowcolor{navy}\thd{Axe} & \thd{Choix justifié} \\ \hline
+Disponibilité & ALB, ASG de 2 instances au minimum (une par zone), sauvegardes RDS de 7 jours, données restaurées automatiquement \\ \hline
+Performance & Nginx sert le site statique avec compression gzip, API Node.js sur la même instance, base dans le même VPC \\ \hline
+Sécurité & Sous-réseaux privés, groupes de sécurité chaînés, HTTPS (ACM), secrets dans SSM, IMDSv2, buckets privés et chiffrés \\ \hline
+Scalabilité & ASG de 2 à 3 instances, artefacts versionnés dans S3, images hors des serveurs \\ \hline
+Coût & Un seul NAT, instances \texttt{t3.\allowbreak{}micro}, RDS mono-AZ (Multi-AZ testé puis désactivé), destruction à chaque séance, S3 sous 0,01 \$ par mois \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Décisions d’architecture}\label{sec:2.6.4}
+
+Le Tableau~\ref{tab:2.11} consigne les décisions structurantes, leur raison et leur conséquence.
+
+\needspace{30\baselineskip}
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.262\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.435\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.302\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\caption{Décisions d’architecture}\label{tab:2.11}\\
+\hline
+\rowcolor{navy}\thd{Décision} & \thd{Justification} & \thd{Conséquence} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{navy}\thd{Décision} & \thd{Justification} & \thd{Conséquence} \\ \hline
+\endhead
+Site statique servi par Nginx sur les instances, sans CloudFront & Simple, une seule origine (ni CORS ni contenu mixte), service présent dans la liste du cahier des charges & CloudFront reste une perspective pour le contenu statique \\* \hline
+Artefacts versionnés dans S3, installés au démarrage & Aucun identifiant Git sur l’instance; démarrage sans compilation sur une machine de 1 Go de mémoire; reproductible & Un serveur de secours répond si les artefacts manquent \\* \hline
+Secrets dans SSM Parameter Store (\texttt{SecureString}) & Secrets Manager n’est pas dans la liste de services et est payant; Parameter Store est gratuit au niveau standard & Valeurs aussi présentes dans l’état Terraform (bucket privé) \\* \hline
+TLS terminé à l’équilibreur (certificat ACM) & Le certificat est géré et renouvelé par AWS; le port 80 est redirigé en 301 & Trafic en HTTP à l’intérieur du VPC \\ \hline
+État Terraform distant dans S3, hors Terraform & État partagé et persistant, versionné, chiffré, avec verrouillage natif; créé par \texttt{bootstrap.\allowbreak{}sh} & Les deux buckets survivent à la destruction \\ \hline
+RDS mono-AZ avec sauvegardes de 7 jours & Multi-AZ doublerait le poste RDS et portait la reconstruction à 19 min 14 s pour \texttt{terraform apply}, au-delà de l’objectif & Perte des données non sauvegardées à la destruction \\ \hline
+Un seul NAT Gateway & Le NAT est le poste le plus coûteux (0,045 \$/h); un second ajouterait environ 30 \% au coût horaire & Sortie Internet non redondante \\* \hline
+Copie de départ de la base restaurée automatiquement & \texttt{terraform apply} suffit à retrouver l’application avec ses données; restauration depuis un snapshot possible par variable & La copie de départ est une base de démonstration \\* \hline
+File SQS pour les événements de commande & Découplage des traitements asynchrones, base pour les notifications futures & Traitement limité à la journalisation pour l’instant \\ \hline
+\end{longtable}
+
+\subsection{Services AWS mobilisés}\label{sec:2.6.5}
+
+Le Tableau~\ref{tab:2.12} situe chaque service par rapport à la liste fermée du cahier des charges.
+
+\needspace{13\baselineskip}
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.262\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.242\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.496\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\caption{Services AWS utilisés et statut vis-à-vis du cahier des charges}\label{tab:2.12}\\
+\hline
+\rowcolor{navy}\thd{Service} & \thd{Statut} & \thd{Usage dans le projet} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{navy}\thd{Service} & \thd{Statut} & \thd{Usage dans le projet} \\ \hline
+\endhead
+IAM (\texttt{LabRole}) & Liste, obligatoire & Rôle d’instance imposé : lecture de S3 et de SSM sans clé \\* \hline
+VPC, sous-réseaux, tables de routage, Internet Gateway & Liste, obligatoire & Topologie sur deux zones, segmentation public et privé \\* \hline
+Groupes de sécurité & Liste, obligatoire & Quatre groupes chaînés \\* \hline
+EC2 (\texttt{t3.\allowbreak{}micro}), EBS & Liste, obligatoire & Instances applicatives et bastion \\ \hline
+ALB & Liste, obligatoire & Point d’entrée unique, contrôle de santé \\ \hline
+Auto Scaling Group, Launch Template & Liste, obligatoire & Remplacement automatique, de 2 à 3 instances \\ \hline
+RDS (\texttt{db.\allowbreak{}t3.\allowbreak{}micro}) & Liste, obligatoire & PostgreSQL privé, sauvegardes automatisées \\ \hline
+S3 & Liste, obligatoire & État Terraform, artefacts, copie de départ, images \\ \hline
+CloudWatch & Liste, obligatoire & Journaux, tableau de bord, alarmes \\ \hline
+Route 53 & Optionnel (§4.2) & Nom de domaine de l’application et alias vers l’ALB \\ \hline
+SNS, SQS & Optionnel, bonus & SNS : notification des alarmes par e-mail; SQS : file d’événements de commande \\ \hline
+Lambda & Optionnel, bonus & Mise en forme des alarmes et filtrage des répétitions \\ \hline
+Boto3 & Optionnel, bonus & Script de test de bascule \\* \hline
+ACM & Hors liste & Certificat TLS gratuit et renouvelé automatiquement, indispensable au HTTPS; aucune alternative de la liste ne fournit de certificat \\* \hline
+SSM Parameter Store & Hors liste & Passage des secrets aux instances, choisi pour son coût nul et son intégration au rôle d’instance \\ \hline
+\end{longtable}
+
+Les services hors liste sont justifiés individuellement. Terraform est l’outil d’infrastructure as code; CloudFormation n’est pas utilisé.
+
+\subsection{Estimation du coût}\label{sec:2.6.6}
+
+Le coût est d’environ 0,15 \$ par heure, soit environ 0,30 \$ pour une séance de deux heures et environ 330 heures de fonctionnement avec 50 \$. Allumée en continu pendant un mois, l’infrastructure coûterait environ 110 \$ (0,15 \$ $\times$ 730 h), ce qui interdit de la laisser active. La zone Route 53 coûte en outre 0,50 \$ à sa création, puis 0,50 \$ par mois. Le Tableau~\ref{tab:2.13} et la Figure~\ref{fig:2.8} montrent que la NAT Gateway est le poste le plus coûteux.
+
+\needspace{13\baselineskip}
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.706\linewidth-2\tabcolsep-1.5\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.294\linewidth-2\tabcolsep-1.5\arrayrulewidth\relax}|@{}}
+\caption{Principaux postes de coût par heure (valeurs approchées)}\label{tab:2.13}\\
+\hline
+\rowcolor{navy}\thd{Poste} & \thd{Coût (\$/heure)} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{navy}\thd{Poste} & \thd{Coût (\$/heure)} \\ \hline
+\endhead
+NAT Gateway & 0,045 \\* \hline
+Load balancer (ALB) & 0,031 \\* \hline
+Instances EC2 & 0,031 \\* \hline
+Adresses IPv4 publiques & 0,020 \\ \hline
+RDS & 0,018 \\* \hline
+Stockage & 0,006 \\* \hline
+\textbf{Total} & \textbf{0,151} \\ \hline
+\end{longtable}
+
+\fitfigure{0.902}{figures/fig-2-8.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.902\linewidth,height=\fitheight,keepaspectratio]{figures/fig-2-8.pdf}
+\caption{Répartition du coût horaire par poste}\label{fig:2.8}
+\end{figure}
+
+Plusieurs optimisations ont été appliquées, avec leur effet chiffré (Tableau~\ref{tab:2.14}).
+
+\begin{table}[H]
+\caption{Optimisations de coût appliquées}\label{tab:2.14}
+\begin{tabular}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.274\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.476\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.249\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\hline
+\rowcolor{navy}\thd{Optimisation} & \thd{Effet} & \thd{Mesure} \\ \hline
+Destruction à chaque séance & 0,30 \$ pour deux heures au lieu d’environ 110 \$ par mois en continu & Calcul sur 0,15 \$/h \\ \hline
+RDS mono-AZ au lieu de Multi-AZ & Poste RDS divisé par deux; \texttt{terraform apply} plus court de 6 min 59 s (19 min 14 s contre 12 min 15 s) & Mesures de reconstruction \\ \hline
+Un seul NAT Gateway & Évite environ +0,045 \$/h, soit environ +30 \% & Tableau~\ref{tab:2.13} \\ \hline
+Compression gzip dans Nginx & 515 Mo reçus au lieu de 655 Mo (environ $-$21 \%) à charge supérieure & Test k6, section~\ref{sec:4.3.1} \\ \hline
+Instances \texttt{t3.\allowbreak{}micro} & Taille micro, la plus petite autorisée par le cahier des charges & Tableau~\ref{tab:2.12} \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Environnement de travail}\label{sec:2.7}
+
+\subsection{Environnement matériel}\label{sec:2.7.1}
+
+Poste de développement : Lenovo 81WB, Intel Core i3-10110U à 2,10 GHz, 18 Go de mémoire, Ubuntu 26.04.1 LTS. Les scripts d’exploitation se lancent sous Git Bash ou sous Linux.
+
+\subsection{Environnement logiciel et dépôt}\label{sec:2.7.2}
+
+Le code est hébergé sur GitHub \cite{w11}, avec des branches personnelles, des pull requests relues et des messages suivant la convention Conventional Commits. Le dépôt sépare le frontend, le backend, l’infrastructure (\texttt{infra/\allowbreak{}}), les scripts et la documentation; chaque partie possède son README, complété par \texttt{RDS.\allowbreak{}md} et \texttt{S3.\allowbreak{}md} (Annexe B). L’application se lance en local avec Docker Compose (PostgreSQL et Adminer), ce qui permet de la développer sans consommer de crédit AWS.
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+Les besoins, le modèle de données et l’architecture étant définis, nous présentons la release 1.

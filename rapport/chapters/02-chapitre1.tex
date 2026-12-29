@@ -1,0 +1,231 @@
+\chapter{Contexte général du projet}
+
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+
+Ce chapitre situe le projet dans son cadre académique et technique, formule la problématique, fixe les objectifs mesurables et présente la méthodologie de travail. Il se termine par la correspondance entre les livrables du cahier des charges et les parties du rapport, et par l’analyse des risques.
+
+\section{Cadre académique}\label{sec:1.1}
+
+\subsection{Établissement et formation}\label{sec:1.1.1}
+
+Ce travail est un mini projet réalisé à l’École Supérieure Privée des Technologies et d’Ingénierie (TEK-UP), option CIM, durant l’année universitaire 2026–2027. Il correspond au projet de semestre ING-4-CIM du module «Projet de déploiement d’infrastructure», encadré par M. Hamdi Chebbi.
+
+\subsection{Cahier des charges}\label{sec:1.1.2}
+
+Le cahier des charges est étalé sur 14 semaines et comporte sept livrables notés (Tableau~\ref{tab:1.1}).
+
+\needspace{21\baselineskip}
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.154\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.124\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.722\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\caption{Livrables du projet de semestre}\label{tab:1.1}\\
+\hline
+\rowcolor{navy}\thd{Livrable} & \thd{Semaines} & \thd{Contenu attendu} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{navy}\thd{Livrable} & \thd{Semaines} & \thd{Contenu attendu} \\ \hline
+\endhead
+L1 & 1–2 & Sujet, application, acteurs, objectifs non fonctionnels chiffrés, schéma de haut niveau \\* \hline
+L2 & 3–4 & Dossier d’architecture, justification des services, estimation de coût, alarme de budget \\* \hline
+L3 & 5–6 & Réseau, sous-réseaux multi-AZ, groupes de sécurité, première instance, dépôt en modules, script de destruction \\* \hline
+L4 & 7–8 & Équilibreur de charge, Auto Scaling Group sur deux zones, remplacement automatique d’une instance \\ \hline
+L5 & 9–10 & RDS privé, sauvegardes, restauration démontrée, S3 intégré, reconstruction depuis zéro \\* \hline
+L6 & 11–12 & Journalisation, tableau de bord, alarmes, durcissement, secrets, rapport et optimisation de coût \\* \hline
+L7 & 13–14 & Test de charge, panne injectée et rapport d’incident, documentation, soutenance avec destruction et reconstruction \\ \hline
+\end{longtable}
+
+Son principe directeur est que \textit{l’objet évalué est une infrastructure, pas une application} : après destruction complète des ressources, une seule commande documentée doit les reconstruire et rendre l’application de nouveau accessible. Une infrastructure construite à la main dans la console n’est pas acceptée.
+
+La note pondère l’architecture et le respect de la liste de services (20 \%), l’infrastructure as code (20 \%), la haute disponibilité (15 \%), les données (10 \%), la sécurité, la supervision et les secrets (15 \%), l’épreuve d’exploitation (10 \%), la maîtrise du coût (5 \%), la documentation et la soutenance (3 \%) et la régularité de la progression (2 \%). Un script Boto3 utile à l’exploitation constitue un bonus.
+
+\subsection{Contraintes de l’environnement AWS Academy}\label{sec:1.1.3}
+
+Le projet s’exécute exclusivement dans un AWS Academy Learner Lab. Le Tableau~\ref{tab:1.2} résume ses contraintes et la réponse que nous y avons apportée.
+
+\needspace{13\baselineskip}
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.216\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.321\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.463\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\caption{Contraintes du Learner Lab et réponses du projet}\label{tab:1.2}\\
+\hline
+\rowcolor{navy}\thd{Contrainte} & \thd{Conséquence} & \thd{Réponse du projet} \\ \hline
+\endfirsthead
+\endhead
+Budget de 50 \$ & Le laboratoire se ferme définitivement à épuisement du crédit & Destruction de l’infrastructure après chaque séance, estimation du coût horaire \\* \hline
+Rôles IAM imposés & Création de rôles personnalisés impossible (\texttt{LabRole}) & Moindre privilège appliqué au niveau réseau (groupes de sécurité chaînés) et applicatif \\* \hline
+Session limitée & Les ressources doivent être jetables et reconstructibles & Reconstruction par une commande, données persistantes dans S3 \\* \hline
+Identifiants temporaires & Clé, secret et jeton renouvelés à chaque session & Procédure de rechargement documentée, aucun identifiant dans Git \\* \hline
+Catalogue restreint & Certaines opérations sont bloquées & Vérification de chaque service, solutions de repli documentées \\* \hline
+Région unique & \texttt{us-{}east-{}1} imposée & Région déclarée en variable Terraform \\ \hline
+\end{longtable}
+
+\section{Cadre du projet}\label{sec:1.2}
+
+Le projet est réalisé par cinq étudiants en quatre sprints, organisés en deux releases, entre le 16 octobre et le 26 décembre 2026. L’environnement cloud est un AWS Academy Learner Lab dans la région us-east-1, avec un budget plafonné à 50 \$. Les identifiants sont temporaires et l’infrastructure est détruite après chaque séance.
+
+\section{Étude de l’existant}\label{sec:1.3}
+
+\subsection{Description de l’existant}\label{sec:1.3.1}
+
+Plusieurs plateformes vendent des œuvres en ligne :
+
+\begin{itemize}
+  \item \textbf{Saatchi Art} : galerie en ligne où les artistes vendent leurs œuvres, avec une commission de 40 \% sur la vente d’un original \cite{w2}.
+  \item \textbf{Etsy} : place de marché d’articles faits main et vintage, dont l’art, avec des frais de mise en ligne et de transaction \cite{w3}.
+\end{itemize}
+
+\subsection{Critique de l’existant}\label{sec:1.3.2}
+
+Ces services appliquent leurs propres frais et règles, et l’artiste n’a aucune prise sur l’infrastructure qui porte son activité. Notre solution propose une galerie spécialisée, avec une commission dégressive selon l’abonnement choisi par l’artiste. Le Tableau~\ref{tab:1.3} compare les trois solutions.
+
+\begin{table}[H]
+\caption{Étude comparative des solutions existantes}\label{tab:1.3}
+\begin{tabular}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.311\linewidth-2\tabcolsep-1.25\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.230\linewidth-2\tabcolsep-1.25\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.230\linewidth-2\tabcolsep-1.25\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.230\linewidth-2\tabcolsep-1.25\arrayrulewidth\relax}|@{}}
+\hline
+\rowcolor{navy}\thd{Critère} & \thd{Saatchi Art} & \thd{Etsy} & \thd{Notre solution} \\ \hline
+Spécialisée dans l’art & Oui & Non & Oui \\ \hline
+Frais sur la vente & Commission & Frais de transaction & Commission de 3 à 15 \% \\ \hline
+Infrastructure maîtrisée par l’équipe & Non & Non & Oui \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Problématique}\label{sec:1.4}
+
+Comment déployer une architecture trois tiers hautement disponible, de façon automatisée, reproductible et à coût maîtrisé? Cela impose un déploiement entièrement décrit en code, une reconstruction à l’identique sans geste manuel et la destruction de l’infrastructure après chaque séance.
+
+\section{Solution proposée et objectifs}\label{sec:1.5}
+
+\subsection{Description de la solution proposée}\label{sec:1.5.1}
+
+La solution est une galerie d’art en ligne couvrant les peintures, la décoration murale, l’art numérique et les croquis. Elle offre un catalogue avec recherche et filtres, des demandes d’achat, le paiement par carte, une messagerie, des abonnements pour les artistes et une interface en français et en anglais. Elle est déployée sur une architecture AWS trois tiers, décrite avec Terraform, servie en HTTPS et supervisée par CloudWatch.
+
+\subsection{Objectifs mesurables}\label{sec:1.5.2}
+
+Le Tableau~\ref{tab:1.4} fixe les seuils chiffrés qui serviront à évaluer la solution.
+
+\begin{table}[H]
+\caption{Objectifs mesurables du projet}\label{tab:1.4}
+\begin{tabular}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.249\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.439\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.311\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\hline
+\rowcolor{navy}\thd{Objectif} & \thd{Cible} & \thd{Mode de démonstration} \\ \hline
+RTO & Reconstruction complète en 15 minutes ou moins & Chronométrage d’une reconstruction \\ \hline
+RPO & Perte de données de 10 minutes ou moins & Sauvegardes RDS et restauration \\ \hline
+Résilience & Service maintenu à la perte d’une instance & Terminaison d’une instance en direct \\ \hline
+Charge & 50 utilisateurs simultanés, 100 en pointe & Test de charge k6 \\ \hline
+Budget & 50 \$ au total, sans dépassement & Estimation et suivi du coût \\ \hline
+\end{tabular}
+\end{table}
+
+Ces valeurs ont été arrêtées dès le livrable L1; leur validation est présentée à la section~\ref{sec:4.7.2}.
+
+\section{Méthodologie de travail}\label{sec:1.6}
+
+\subsection{Étude comparative des méthodologies}\label{sec:1.6.1}
+
+Le Tableau~\ref{tab:1.5} montre que Scrum gère mieux le changement et les livraisons intermédiaires, ce qui convient à un projet noté par livrables successifs.
+
+\begin{table}[H]
+\caption{Comparaison des méthodologies de gestion de projet}\label{tab:1.5}
+\begin{tabular}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.287\linewidth-2\tabcolsep-1.25\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.238\linewidth-2\tabcolsep-1.25\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.238\linewidth-2\tabcolsep-1.25\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.238\linewidth-2\tabcolsep-1.25\arrayrulewidth\relax}|@{}}
+\hline
+\rowcolor{navy}\thd{Critère} & \thd{Cascade} & \thd{Cycle en V} & \thd{Scrum} \\ \hline
+Gestion du changement & Difficile & Difficile & Intégrée à chaque sprint \\ \hline
+Livraisons intermédiaires & Rares & Rares & À chaque sprint \\ \hline
+Implication du client & Surtout au début et à la fin & Aux jalons de validation & Continue \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Choix et justification de Scrum}\label{sec:1.6.2}
+
+Nous retenons Scrum \cite{w4} pour livrer par incréments et recueillir les retours à chaque sprint. Le \textit{Product Goal} est d’offrir une galerie d’art en ligne, multilingue, avec abonnements, déployée de façon sécurisée (HTTPS) et supervisée sur AWS. Les stories sont priorisées selon la méthode MoSCoW (Must, Should, Could) et estimées en points de la suite de Fibonacci.
+
+\subsection{Rôles Scrum dans le projet}\label{sec:1.6.3}
+
+Le Tableau~\ref{tab:1.6} indique que le Scrum Master participe aussi au développement, ce qui est usuel dans une équipe de cinq personnes.
+
+\begin{table}[H]
+\caption{Répartition des rôles Scrum}\label{tab:1.6}
+\begin{tabular}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.216\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.474\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.310\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\hline
+\rowcolor{navy}\thd{Rôle} & \thd{Responsabilité} & \thd{Personne} \\ \hline
+Product Owner & Porter la vision, ordonner le backlog, accepter les incréments & L’encadrant, M. Hamdi Chebbi \\ \hline
+Scrum Master & Animer les événements et lever les obstacles, tout en développant & Ons Ajmi \\ \hline
+Développeurs & Construire le frontend, le backend et l’infrastructure & Insaf Azizi, Ala Eddine Sammouda, Hamza Arfaoui, Ahmed Liouane \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Événements et Definition of Done}\label{sec:1.6.4}
+
+Le Tableau~\ref{tab:1.7} précise le but et le moment de chaque événement du sprint.
+
+\begin{table}[H]
+\caption{Événements Scrum}\label{tab:1.7}
+\begin{tabular}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.249\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.513\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.237\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\hline
+\rowcolor{navy}\thd{Événement} & \thd{But} & \thd{Moment} \\ \hline
+Sprint Planning & Fixer l’objectif et choisir les stories & Début de sprint \\ \hline
+Daily Scrum & Synchroniser l’équipe et signaler les obstacles & 15 minutes par jour \\ \hline
+Sprint Review & Présenter l’incrément au Product Owner & Fin de sprint \\ \hline
+Sprint Retrospective & Décider d’une amélioration & Fin de sprint \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{infobox}
+\textbf{Definition of Done.} Une story est terminée lorsque son code est relu en pull request, testé, fusionné dans la branche \texttt{main}, déployé et vérifié, et que la documentation est à jour.
+\end{infobox}
+
+\subsection{Gestion de configuration}\label{sec:1.6.5}
+
+Le code est hébergé sur GitHub \cite{w11}. La branche \texttt{main} est la branche stable : aucun push direct n’est autorisé, les modifications passent par une pull request relue par au moins un autre membre. Chaque membre travaille sur sa branche personnelle, créée depuis \texttt{main} et mise à jour régulièrement. Les messages de commit suivent la convention Conventional Commits (\texttt{type(scope): description}, à l’impératif), avec les types \texttt{feat}, \texttt{fix}, \texttt{docs}, \texttt{refactor}, \texttt{test}, \texttt{chore} et \texttt{infra}. Les pull requests sont fusionnées avec un commit de fusion ou un rebase, jamais en squash, afin de conserver l’historique par commit, qui sert aussi à établir la contribution de chacun.
+
+\subsection{Langage de modélisation}\label{sec:1.6.6}
+
+Nous utilisons UML \cite{w5} pour les cas d’utilisation, les classes et les séquences.
+
+\section{Correspondance avec le cahier des charges}\label{sec:1.7}
+
+Le Tableau~\ref{tab:1.8} indique où chaque livrable est traité dans ce rapport.
+
+\needspace{13\baselineskip}
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.163\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.551\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.287\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\caption{Correspondance entre les livrables et le rapport}\label{tab:1.8}\\
+\hline
+\rowcolor{navy}\thd{Livrable} & \thd{Thème} & \thd{Sections du rapport} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{navy}\thd{Livrable} & \thd{Thème} & \thd{Sections du rapport} \\ \hline
+\endhead
+L1 & Sujet, acteurs, objectifs chiffrés & 2.3, 1.5.2 \\* \hline
+L2 & Architecture, justification, budget & 2.6 \\* \hline
+L3 & Réseau, socle de calcul, destruction & 3.3.5, 3.3.7 \\* \hline
+L4 & Haute disponibilité & 4.3.2, 4.3.2.1 \\ \hline
+L5 & Données, sauvegarde, restauration & 4.4 \\* \hline
+L6 & Supervision, sécurité, secrets, coût & 4.2.1, 4.2.2, 2.6.6 \\* \hline
+L7 & Charge, panne, exploitation, soutenance & 4.3.1, 4.6, 4.7 \\ \hline
+\end{longtable}
+
+La matrice détaillée des exigences figure en Annexe D.
+
+\section{Analyse des risques}\label{sec:1.8}
+
+Le Tableau~\ref{tab:1.9} recense les principaux risques identifiés et les mesures retenues.
+
+\needspace{21\baselineskip}
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.247\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.150\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.603\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\caption{Principaux risques et mesures de maîtrise}\label{tab:1.9}\\
+\hline
+\rowcolor{navy}\thd{Risque} & \thd{Gravité} & \thd{Mesure} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{navy}\thd{Risque} & \thd{Gravité} & \thd{Mesure} \\ \hline
+\endhead
+Épuisement du crédit AWS & Élevée & Destruction à chaque séance, estimation du coût horaire, un seul NAT Gateway, base mono-AZ \\* \hline
+Fuite d’un secret ou d’un identifiant & Élevée & Secrets générés et stockés dans SSM, \texttt{.\allowbreak{}gitignore}, recherche de motifs de secrets dans l’historique \\* \hline
+Perte de l’état Terraform & Élevée & État distant dans un bucket S3 privé, chiffré et versionné \\* \hline
+Reconstruction trop longue & Moyenne & Chronométrage, choix de RDS mono-AZ (Multi-AZ écarté), artefacts préparés dans S3 \\ \hline
+Panne d’une instance ou d’une zone & Moyenne & Auto Scaling Group sur deux zones, contrôles de santé, alarmes \\* \hline
+Service AWS bloqué par le laboratoire & Moyenne & Vérification préalable, solution de repli documentée \\* \hline
+Identifiants expirés en cours de séance & Faible & Procédure de rechargement documentée \\ \hline
+\end{longtable}
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+Le contexte, les objectifs et l’organisation étant posés, nous précisons dans le chapitre suivant les besoins, le modèle de données et l’architecture.
