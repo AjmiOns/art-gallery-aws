@@ -1,0 +1,95 @@
+
+\begin{titlepage}
+\thispagestyle{empty}
+\sffamily
+
+% Subtle top decorative bar
+\begin{tikzpicture}[remember picture, overlay]
+    \fill[navy] (current page.north west) rectangle ([yshift=-0.45cm]current page.north east);
+    \fill[accent] ([yshift=-0.45cm]current page.north west) rectangle ([yshift=-0.60cm]current page.north east);
+    % Subtle bottom decorative bar
+    \fill[navy] (current page.south west) rectangle ([yshift=0.35cm]current page.south east);
+\end{tikzpicture}
+
+\centering
+\vspace*{0.2cm}
+
+% Institutional Header
+\includegraphics[width=2.4cm]{figures/logo.png}\par\medskip
+{\footnotesize\color{darkgray} République Tunisienne\\
+Ministère de l'Enseignement Supérieur et de la Recherche Scientifique\\[0.2em]
+\textbf{\normalsize\color{navy} École Supérieure Privée des Technologies et d'Ingénierie — TEK-UP}}\par
+
+\vspace{1cm}
+
+% Report Category Pill / Header
+{\color{accent}\bfseries\small\MakeUppercase{Rapport de Projet}}\par\smallskip
+{\small\color{darkgray} ING-4 — Option Cloud \& Infrastructure Management (CIM)\\
+\textbf{Module :} Projet de déploiement d'infrastructure}\par
+
+\vfill
+
+% Hero Title Card
+\begin{tikzpicture}
+    \node[
+        fill=softbg,
+        draw=navy!20,
+        line width=0.8pt,
+        rounded corners=6pt,
+        inner xsep=1.2cm,
+        inner ysep=1cm,
+        text width=0.88\linewidth,
+        align=center
+    ] (card) {
+        {\color{navy}\fontsize{30}{36}\selectfont\bfseries Art Gallery AWS}\par\vspace{0.35cm}
+        {\large\color{darkgray}\textbf{Plateforme web de vente d'œuvres d'art}}\par\vspace{0.4cm}
+    
+
+    };
+    % Left vertical accent strip inside card
+    \fill[accent, rounded corners=2pt]
+        ([xshift=2pt, yshift=-6pt]card.north west) rectangle ([xshift=7pt, yshift=6pt]card.south west);
+\end{tikzpicture}
+\vspace{0.6cm}
+
+{\color{accent}\itshape\large Architecture cloud trois tiers à haute disponibilité}
+
+ 
+\vspace{0.6cm}
+
+% Tech Stack Badges (Minimal & Clean)
+\vfill
+
+% Authors & Supervisor Block (Left-aligned columns, centered block)
+\noindent\begin{minipage}[t]{0.88\linewidth}
+    \begin{minipage}[t]{0.52\linewidth}
+        \raggedright
+        {\small\bfseries\color{accent}\MakeUppercase{Réalisé par}}\par\smallskip
+        {\color{navy}\rule{2.2cm}{1pt}}\par\medskip
+        {\normalsize\color{black!85}
+        Insaf \textbf{Azizi}\\[0.35em]
+        Ons \textbf{Ajmi}\\[0.35em]
+        Ahmed \textbf{Liouane}\\[0.35em]
+        Ala Eddine \textbf{Sammouda}\\[0.35em]
+        Hamza \textbf{Arfaoui}}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.42\linewidth}
+        \raggedright
+        {\small\bfseries\color{accent}\MakeUppercase{Encadrant académique}}\par\smallskip
+        {\color{navy}\rule{2.2cm}{1pt}}\par\medskip
+        {\normalsize\color{black!85}
+        M. Hamdi \textbf{Chebbi}}\par\vspace{0.8cm}
+        {\small\bfseries\color{accent}\MakeUppercase{Établissement}}\par\smallskip
+        {\color{navy}\rule{2.2cm}{1pt}}\par\medskip
+        {\small\color{black!85} TEK-UP University}
+    \end{minipage}
+\end{minipage}
+
+\vfill
+
+% Footer Academic Year
+{\color{navy!30}\rule{0.4\linewidth}{0.5pt}}\par\smallskip
+{\small\bfseries\color{navy} Année universitaire : 2026 -- 2027}
+\vspace*{0.2cm}
+
+\end{titlepage}

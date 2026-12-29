@@ -1,0 +1,37 @@
+\chapter*{Conclusion générale}
+\addcontentsline{toc}{chapter}{Conclusion générale}
+\markboth{Conclusion générale}{Conclusion générale}
+
+Ce mini projet a produit une galerie d’art en ligne en trois tiers sur AWS, avec abonnements et commission sur les ventes, déployée par 70 ressources Terraform organisées en neuf modules. L’objectif central du cahier des charges, une infrastructure qui se reconstruit par une seule commande documentée après destruction, est atteint : la reconstruction complète a été mesurée à 13 min 23 s, dans l’objectif de 15 minutes.
+
+\section*{Bilan}
+\addcontentsline{toc}{section}{Bilan}
+
+\begin{itemize}
+  \item \textbf{Reproductibilité} : S3 conserve l’état Terraform, les artefacts, la graine SQL et les images; la base se restaure par graine ou par snapshot (test T6).
+  \item \textbf{Résilience} : la perte d’une instance est corrigée en 53 s environ, et les deux instances ont été renouvelées successivement sans arrêt total du service.
+  \item \textbf{Performance} : sous 100 utilisateurs simultanés, le p95 est de 1,08 s avec compression gzip et le taux d’erreur est nul.
+  \item \textbf{Sécurité} : sous-réseaux privés, groupes de sécurité chaînés, secrets en \texttt{SecureString}, mots de passe hachés, données de carte tronquées; l’incident de la clé du laboratoire a été traité et documenté.
+  \item \textbf{Observabilité et coût} : quatre alarmes, un tableau de bord et une chaîne d’alerte par e-mail; environ 0,15 \$ par heure, soit 0,30 \$ pour une séance de deux heures.
+  \item \textbf{Méthode} : 16 user stories et 104 points, tous livrés (100 \%), en quatre sprints Scrum.
+\end{itemize}
+
+\section*{Limites assumées}
+\addcontentsline{toc}{section}{Limites assumées}
+
+Trois limites ont été choisies en connaissance de cause : un seul NAT Gateway, une base en mono-AZ, et la perte des données non sauvegardées à la destruction. Elles découlent de l’arbitrage entre coût, délai de reconstruction et disponibilité (Multi-AZ portait \texttt{terraform apply} à 19 min 14 s). CloudFormation n’est pas mis en œuvre : le choix s’est porté sur Terraform seul.
+
+\section*{Perspectives}
+\addcontentsline{toc}{section}{Perspectives}
+
+\begin{itemize}
+  \item retour à RDS Multi-AZ si le budget et le délai de reconstruction le permettent;
+  \item sortie Internet redondante (un NAT Gateway par zone);
+  \item CloudFront pour le contenu statique;
+  \item notifications aux utilisateurs construites sur la file SQS;
+\end{itemize}
+
+\section*{Apports du projet}
+\addcontentsline{toc}{section}{Apport du projet}
+
+Ce projet nous a permis de maîtriser l’infrastructure as code avec Terraform, de concevoir une architecture hautement disponible sur AWS, de mettre en place la supervision et la sécurisation d’un environnement cloud, et de travailler en équipe selon la méthode Scrum.

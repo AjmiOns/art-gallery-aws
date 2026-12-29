@@ -1,0 +1,319 @@
+\chapter{Release 1 : application en ligne}
+
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+
+La release 1 livre une galerie complète, déployée sur AWS avec Terraform et accessible en HTTPS. Elle regroupe deux sprints : le premier construit le socle fonctionnel (catalogue, comptes, œuvres, abonnements), le second ajoute l’administration, l’internationalisation, le déploiement sur AWS et le HTTPS.
+
+\section{Backlog de la release 1}\label{sec:3.1}
+
+Elle regroupe huit user stories pour 60 points, toutes terminées (Tableau~\ref{tab:3.1}).
+
+\needspace{13\baselineskip}
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.107\linewidth-2\tabcolsep-1.17\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.466\linewidth-2\tabcolsep-1.17\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.154\linewidth-2\tabcolsep-1.17\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.076\linewidth-2\tabcolsep-1.17\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.092\linewidth-2\tabcolsep-1.17\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.104\linewidth-2\tabcolsep-1.17\arrayrulewidth\relax}|@{}}
+\caption{Backlog de la release 1}\label{tab:3.1}\\
+\hline
+\rowcolor{navy}\thd{ID} & \thd{User story (acteur : besoin)} & \thd{Priorité} & \thd{Pts} & \thd{Spr.} & \thd{État} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{navy}\thd{ID} & \thd{User story (acteur : besoin)} & \thd{Priorité} & \thd{Pts} & \thd{Spr.} & \thd{État} \\ \hline
+\endhead
+US-01 & Visiteur : je consulte la galerie et le détail d’une œuvre. & Must & 5 & 1 & \ok{\textbf{Fait}} \\* \hline
+US-02 & Utilisateur : je crée un compte et je me connecte. & Must & 8 & 1 & \ok{\textbf{Fait}} \\* \hline
+US-03 & Artiste : j’ajoute et je gère mes œuvres avec leurs images. & Must & 8 & 1 & \ok{\textbf{Fait}} \\* \hline
+US-04 & Utilisateur : je souscris à un abonnement. & Must & 8 & 1 & \ok{\textbf{Fait}} \\ \hline
+US-05 & Utilisateur : je change la langue de l’interface. & Should & 5 & 2 & \ok{\textbf{Fait}} \\ \hline
+US-06 & Admin : je gère les utilisateurs et les contenus. & Should & 5 & 2 & \ok{\textbf{Fait}} \\* \hline
+US-07 & Équipe : nous déployons l’application sur AWS avec Terraform. & Must & 13 & 2 & \ok{\textbf{Fait}} \\* \hline
+US-08 & Utilisateur : j’accède au site en HTTPS sur le domaine. & Must & 8 & 2 & \ok{\textbf{Fait}} \\ \hline
+\end{longtable}
+
+\section{Sprint 1 : socle de la galerie}\label{sec:3.2}
+
+Ce sprint porte sur US-01 à US-04, soit 29 points engagés et terminés. Son objectif est de permettre à un visiteur de parcourir la galerie, à un utilisateur de créer un compte et à un artiste de publier ses œuvres et de choisir un abonnement.
+
+\subsection{Analyse}\label{sec:3.2.1}
+
+Le cas «Publier une œuvre» illustre le sprint. La Figure~\ref{fig:3.1} distingue les actions du visiteur de celles de l’artiste, qui hérite des premières.
+
+\fitfigure{1.000}{figures/fig-3-1.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.000\linewidth,height=\fitheight,keepaspectratio]{figures/fig-3-1.pdf}
+\caption{Diagramme de cas d’utilisation du sprint 1}\label{fig:3.1}
+\end{figure}
+
+Le Tableau~\ref{tab:3.2} précise que la publication est refusée si la limite d’œuvres du plan est atteinte.
+
+\begin{table}[H]
+\caption{Description textuelle du cas «Publier une œuvre»}\label{tab:3.2}
+\begin{tabular}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.247\linewidth-2\tabcolsep-1.5\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.753\linewidth-2\tabcolsep-1.5\arrayrulewidth\relax}|@{}}
+\hline
+\rowcolor{navy}\thd{Élément} & \thd{Description} \\ \hline
+Acteur & Artiste \\ \hline
+Préconditions & Connecté, compte actif, limite d’œuvres du plan non atteinte \\ \hline
+Scénario nominal & 1. Choisir une image. 2. Saisir les informations et le prix. 3. Valider. 4. L’API enregistre l’image dans S3 et l’œuvre en base. \\ \hline
+Scénarios alternatifs & Données invalides ou limite du plan atteinte : publication refusée avec un message explicite \\ \hline
+Postconditions & Œuvre visible dans le catalogue \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Conception}\label{sec:3.2.2}
+
+La Figure~\ref{fig:3.3} montre que l’API vérifie les droits et le quota avant d’enregistrer l’image, puis l’œuvre.
+
+\fitfigure{1.000}{figures/fig-3-3.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.000\linewidth,height=\fitheight,keepaspectratio]{figures/fig-3-3.pdf}
+\caption{Diagramme de séquence « Publier une œuvre »}\label{fig:3.3}
+\end{figure}
+La Figure~\ref{fig:3.2} détaille l’inscription puis la connexion par jeton JWT.
+
+\begin{figure}[H]
+\centering
+\makebox[\linewidth][c]{%
+    \includegraphics[width=1.35\linewidth,height=0.82\textheight,keepaspectratio]{figures/fig-3-2.pdf}%
+}
+\caption{Diagramme de séquence « Créer un compte et se connecter »}\label{fig:3.2}
+\end{figure}
+
+La Figure~\ref{fig:3.4} décrit la souscription : le plan n’est mis à jour que si le paiement réussit.
+
+\fitfigure{1.000}{figures/fig-3-4.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.000\linewidth,height=\fitheight,keepaspectratio]{figures/fig-3-4.pdf}
+\caption{Diagramme de séquence « Souscrire à un abonnement »}\label{fig:3.4}
+\end{figure}
+
+\subsection{Réalisation}\label{sec:3.2.3}
+
+Le backend est organisé en modules NestJS (Tableau~\ref{tab:3.3}).
+
+\needspace{13\baselineskip}
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr .22\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr .51\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr .27\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\caption{Modules de l’API et contrôle d’accès}\label{tab:3.3}\\
+\hline
+\rowcolor{navy}\thd{Module} & \thd{Fonctions} & \thd{Accès} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{navy}\thd{Module} & \thd{Fonctions} & \thd{Accès} \\ \hline
+\endhead
+Authentification & Inscription avec rôle, connexion, profil, changement de mot de passe & Public, puis connecté \\* \hline
+Œuvres & Catalogue, recherche, filtres, détail; création, modification, suppression avec image & Public (lecture); artiste, administrateur \\* \hline
+Catégories & Liste et gestion & Public (lecture); administrateur \\* \hline
+Commandes & Demande d’achat, acceptation, refus, annulation, paiement, reçu & Acheteur, artiste; administrateur (consultation) \\ \hline
+Paiements & Passerelle simulée ou Stripe en mode test & Acheteur, artiste \\ \hline
+Abonnements & Plans, abonnement courant, souscription, résiliation & Artiste \\* \hline
+Messagerie & Échanges entre utilisateurs, mise à jour en temps réel & Utilisateur connecté \\* \hline
+Administration & Statistiques, utilisateurs, commandes, catégories & Administrateur \\ \hline
+\end{longtable}
+
+Les mots de passe sont hachés avec bcrypt, l’authentification repose sur un jeton JWT et un garde de rôles vérifie chaque route.
+
+La page d’accueil propose le catalogue, la recherche, les catégories et un filtre par prix. La Figure~\ref{fig:3.5} réunit la recherche, les catégories et le filtre par prix au-dessus du catalogue.
+
+\fitfigure{0.912}{figures/fig-3-5.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.912\linewidth,height=\fitheight,keepaspectratio]{figures/fig-3-5.pdf}
+\caption{Page d’accueil de la galerie}\label{fig:3.5}
+\end{figure}
+
+Le nom de domaine est paramétrable dans Terraform (variable \texttt{domain\_\allowbreak{}name}); la capture provient d’un déploiement réalisé avec un autre domaine que celui du schéma d’architecture.
+
+\subsubsection{Stockage des images dans S3}\label{sec:3.2.3.1}
+
+Les images sont écrites dans un bucket privé sous \texttt{artworks/\allowbreak{}uploads/\allowbreak{}} et lues par l’API, qui les sert au navigateur. Une URL S3 directe répond \texttt{AccessDenied}, ce qui est voulu : le bucket n’est jamais public. La Figure~\ref{fig:3.6} confirme que l’image est enregistrée sous ce préfixe.
+
+\fitfigure{1.000}{figures/fig-3-6.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.000\linewidth,height=\fitheight,keepaspectratio]{figures/fig-3-6.pdf}
+\caption{Image téléversée visible dans le bucket S3}\label{fig:3.6}
+\end{figure}
+
+\subsection{Tests et validation}\label{sec:3.2.4}
+
+Vérification réalisée : une image ajoutée dans l’application est visible dans S3 puis affichée par l’API. Le quota du plan Gratuit (10 œuvres) a aussi été vérifié : l’espace artiste de la Figure~\ref{fig:3.12} indique «14/10» œuvres en ligne et invite à passer à l’abonnement.
+
+\fitfigure{0.961}{figures/fig-3-12.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.961\linewidth,height=\fitheight,keepaspectratio]{figures/fig-3-12.pdf}
+\caption{Espace artiste : abonnement et ventes}\label{fig:3.12}
+\end{figure}
+
+\section{Sprint 2 : abonnements, administration et déploiement}\label{sec:3.3}
+
+Ce sprint porte sur US-05 à US-08, soit 31 points engagés et terminés. Il fait passer l’application d’un environnement local à une infrastructure AWS reproductible, accessible en HTTPS.
+
+\subsection{Backlog du sprint 2}\label{sec:3.3.1}
+
+Le Tableau~\ref{tab:3.4} montre que le déploiement (US-07) est la story la plus lourde du sprint, avec 13 points.
+
+\begin{table}[H]
+\caption{Backlog du sprint 2}\label{tab:3.4}
+\begin{tabular}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.107\linewidth-2\tabcolsep-1.17\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.475\linewidth-2\tabcolsep-1.17\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.154\linewidth-2\tabcolsep-1.17\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.080\linewidth-2\tabcolsep-1.17\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.092\linewidth-2\tabcolsep-1.17\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.092\linewidth-2\tabcolsep-1.17\arrayrulewidth\relax}|@{}}
+\hline
+\rowcolor{navy}\thd{ID} & \thd{User story (acteur : besoin)} & \thd{Priorité} & \thd{Pts} & \thd{Spr.} & \thd{État} \\ \hline
+US-05 & Utilisateur : je change la langue de l’interface. & Should & 5 & 2 & \ok{\textbf{Fait}} \\ \hline
+US-06 & Admin : je gère les utilisateurs et les contenus. & Should & 5 & 2 & \ok{\textbf{Fait}} \\ \hline
+US-07 & Équipe : nous déployons l’application sur AWS avec Terraform. & Must & 13 & 2 & \ok{\textbf{Fait}} \\ \hline
+US-08 & Utilisateur : j’accède au site en HTTPS sur le domaine. & Must & 8 & 2 & \ok{\textbf{Fait}} \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Analyse}\label{sec:3.3.2}
+
+Le parcours d’achat relie l’acheteur, l’artiste et le service de paiement. Le Tableau~\ref{tab:3.5} montre que le paiement suit toujours l’acceptation par l’artiste.
+
+\begin{table}[H]
+\caption{Description textuelle du cas «Acheter une œuvre»}\label{tab:3.5}
+\begin{tabular}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.247\linewidth-2\tabcolsep-1.5\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.753\linewidth-2\tabcolsep-1.5\arrayrulewidth\relax}|@{}}
+\hline
+\rowcolor{navy}\thd{Élément} & \thd{Description} \\ \hline
+Acteurs & Acheteur, artiste; service de paiement (acteur secondaire) \\ \hline
+Préconditions & L’œuvre est disponible et l’acheteur est connecté \\ \hline
+Scénario nominal & 1. L’acheteur envoie une demande. 2. L’artiste l’accepte. 3. L’acheteur paie par carte. 4. La commande passe à «payée». \\ \hline
+Scénarios alternatifs & Demande refusée ou annulée; paiement échoué \\ \hline
+Postconditions & Commission et net reversé enregistrés dans la commande \\ \hline
+\end{tabular}
+\end{table}
+
+La Figure~\ref{fig:3.7} regroupe le changement de langue et les fonctions d’administration.
+
+\fitfigure{1.000}{figures/fig-3-7.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.000\linewidth,height=\fitheight,keepaspectratio]{figures/fig-3-7.pdf}
+\caption{Diagramme de cas d’utilisation : langue et administration}\label{fig:3.7}
+\end{figure}
+
+La Figure~\ref{fig:3.8} présente les cas liés à l’achat, au paiement et à la messagerie.
+
+\fitfigure{1.000}{figures/fig-3-8.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.000\linewidth,height=\fitheight,keepaspectratio]{figures/fig-3-8.pdf}
+\caption{Diagramme de cas d’utilisation : achat, paiement et messagerie}\label{fig:3.8}
+\end{figure}
+
+\subsection{Conception}\label{sec:3.3.3}
+
+La Figure~\ref{fig:3.9} montre que le paiement n’intervient qu’après l’acceptation de l’artiste.
+
+\fitfigure{1.000}{figures/fig-3-9.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.000\linewidth,height=\fitheight,keepaspectratio]{figures/fig-3-9.pdf}
+\caption{Diagramme de séquence « Acheter une œuvre »}\label{fig:3.9}
+\end{figure}
+
+En mode de démonstration, une passerelle simulée remplace Stripe; en mode test Stripe, aucun numéro complet de carte ni code de sécurité n’est conservé.
+
+La Figure~\ref{fig:3.10} montre l’envoi et la lecture d’un message entre deux utilisateurs.
+
+\fitfigure{1.000}{figures/fig-3-10.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.000\linewidth,height=\fitheight,keepaspectratio]{figures/fig-3-10.pdf}
+\caption{Diagramme de séquence « Envoyer un message »}\label{fig:3.10}
+\end{figure}
+
+La Figure~\ref{fig:3.11} montre qu’une suspension prend effet dès la requête suivante de l’utilisateur.
+
+\fitfigure{1.000}{figures/fig-3-11.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=1.000\linewidth,height=\fitheight,keepaspectratio]{figures/fig-3-11.pdf}
+\caption{Diagramme de séquence « Suspendre un utilisateur »}\label{fig:3.11}
+\end{figure}
+
+\subsection{Réalisation}\label{sec:3.3.4}
+
+L’espace artiste affiche le plan actuel, la jauge d’œuvres en ligne, les ventes et la commission. La Figure~\ref{fig:3.12} montre l’onglet Abonnement : plan actuel, quota d’œuvres et ventes. L’interface est disponible en français et en anglais, avec un bouton de langue et un thème clair ou sombre mémorisé. L’administrateur dispose d’un espace de statistiques, de gestion des utilisateurs, des œuvres, des commandes et des catégories.
+
+Le HTTPS est assuré par un certificat ACM attaché à l’équilibreur de charge; un enregistrement alias Route 53 relie le nom de domaine à l’équilibreur, et le port 80 est redirigé en 301 vers le port 443. Cette option se pilote par la variable Terraform \texttt{enable\_\allowbreak{}https}.
+\subsection{Infrastructure as Code}\label{sec:3.3.5}
+
+Terraform crée 70 ressources avec HTTPS, réparties en neuf modules, et conserve son état dans un bucket S3 persistant, créé hors Terraform par \texttt{bootstrap.\allowbreak{}sh}. Le Tableau~\ref{tab:3.6} détaille les ressources portées par chacun des neuf modules.
+
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.185\linewidth-2\tabcolsep-1.5\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.815\linewidth-2\tabcolsep-1.5\arrayrulewidth\relax}|@{}}
+\caption{Modules Terraform}\label{tab:3.6}\\
+\hline
+\rowcolor{navy}\thd{Module} & \thd{Ressources} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{navy}\thd{Module} & \thd{Ressources} \\ \hline
+\endhead
+\texttt{network} & VPC, Internet Gateway, 6 sous-réseaux, 3 tables de routage, NAT Gateway, endpoint S3 \\ \hline
+\texttt{security} & 4 groupes chaînés : \texttt{alb-{}sg}, \texttt{bastion-{}sg}, \texttt{app-{}sg}, \texttt{db-{}sg} \\ \hline
+\texttt{compute} & Bastion \texttt{t3.\allowbreak{}micro}, SSH limité à l’adresse de l’administrateur \\ \hline
+\texttt{secrets} & 3 valeurs aléatoires stockées dans SSM : base, JWT, administrateur \\ \hline
+\texttt{alb} & ALB, target group, redirection HTTP vers HTTPS, certificat ACM, alias Route 53 \\ \hline
+\texttt{rds} & Instance PostgreSQL et groupe de paramètres \\ \hline
+\texttt{queue} & File SQS \texttt{art-{}gallery-{}order-{}events} et sa file des messages en échec (DLQ) \\ \hline
+\texttt{asg} & Launch Template et Auto Scaling Group (2 à 3 instances) \\ \hline
+\texttt{monitoring} & Tableau de bord, 5 groupes de journaux applicatifs, 4 alarmes, 2 sujets SNS, fonction Lambda, événements RDS et ASG \\ \hline
+\end{longtable}
+
+
+Les variables d’environnement (suffixe unique, adresse d’alerte, domaine, snapshot) sont séparées du code dans un fichier non versionné.
+
+\subsection{Configuration au démarrage}\label{sec:3.3.6}
+
+Chaque instance se configure seule à partir du script \texttt{user\_\allowbreak{}data} de son Launch Template. La Figure~\ref{fig:3.13} montre qu’une instance devient opérationnelle sans intervention manuelle.
+
+\fitfigure{0.918}{figures/fig-3-13.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.918\linewidth,height=\fitheight,keepaspectratio]{figures/fig-3-13.pdf}
+\caption{Étapes de démarrage d’une instance}\label{fig:3.13}
+\end{figure}
+
+La base n’est restaurée depuis \texttt{seed/\allowbreak{}gallery.\allowbreak{}sql} que si la table \texttt{users} manque, en une seule transaction. Si les artefacts manquent, un serveur de secours répond sur \texttt{/\allowbreak{}api/\allowbreak{}health} avec l’état «fallback» et indique ce qui manque : l’instance reste diagnosticable au lieu de rester muette.
+
+\subsection{Procédure de déploiement et de destruction}\label{sec:3.3.7}
+
+Après la mise à jour des identifiants du lab, la commande \texttt{rebuild.\allowbreak{}sh} prépare les buckets, les artefacts et la copie de départ, applique Terraform et vérifie la santé. La commande \texttt{destroy.\allowbreak{}sh} détruit l’infrastructure, contrôle les ressources restantes et journalise l’opération. Les commandes sont récapitulées dans l’Annexe A. La Figure~\ref{fig:3.14} montre qu’une séance se termine toujours par la destruction de l’infrastructure.
+
+\fitfigure{0.774}{figures/fig-3-14.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.774\linewidth,height=\fitheight,keepaspectratio]{figures/fig-3-14.pdf}
+\caption{Cycle d’une séance de travail}\label{fig:3.14}
+\end{figure}
+
+\subsection{Tests et validation}\label{sec:3.3.8}
+
+La reconstruction complète, mesurée le 22 novembre 2026, a duré 13 min 23 s, dont 12 min 15 s pour \texttt{terraform apply}. Les 1 min 8 s restantes correspondent à la préparation des buckets, des artefacts et de la copie de départ, puis à la vérification de santé. L’objectif de 15 minutes est tenu avec 1 min 37 s de marge. Le Tableau~\ref{tab:3.7} montre que la base RDS domine la durée de reconstruction.
+
+\begin{table}[H]
+\caption{Durée de création des ressources les plus longues}\label{tab:3.7}
+\begin{tabular}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.648\linewidth-2\tabcolsep-1.5\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.352\linewidth-2\tabcolsep-1.5\arrayrulewidth\relax}|@{}}
+\hline
+\rowcolor{navy}\thd{Ressource} & \thd{Durée} \\ \hline
+RDS PostgreSQL & 9 min 14 s \\ \hline
+Load balancer & environ 2,3 min \\ \hline
+NAT Gateway & environ 1,6 min \\ \hline
+Auto Scaling Group & environ 1,6 min \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Bilan de la release 1}\label{sec:3.4}
+
+Les 60 points planifiés ont été livrés : la galerie est en ligne, déployée par une seule commande et accessible en HTTPS. La Figure~\ref{fig:3.15} montre que tous les points engagés ont été terminés dans les deux sprints.
+
+\fitfigure{0.588}{figures/fig-3-15.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.588\linewidth,height=\fitheight,keepaspectratio]{figures/fig-3-15.pdf}
+\caption{Points engagés et terminés de la release 1}\label{fig:3.15}
+\end{figure}
+
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+La galerie est en ligne et l’infrastructure se reconstruit par une commande. La release 2 porte sur la qualité, la résilience et la livraison.

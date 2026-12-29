@@ -1,0 +1,107 @@
+\appendix
+
+\chapter{Commandes d’exploitation}
+
+Le Tableau~\ref{tab:A.1} récapitule les commandes d’une séance de travail.
+
+\begin{table}[H]
+\caption{Principales commandes d’exploitation}\label{tab:A.1}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.450\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.550\linewidth-2\tabcolsep\relax}@{}}
+\rowcolor{navy}\thd{Commande} & \thd{Rôle} \\
+\texttt{aws sts get-{}caller-{}identity} & Vérifier les identifiants du lab \\
+\texttt{.\allowbreak{}/\allowbreak{}bootstrap.\allowbreak{}sh} & Créer, de façon idempotente, les deux buckets persistants \\
+\texttt{.\allowbreak{}/\allowbreak{}rebuild.\allowbreak{}sh -{}-{}yes} & Reconstruire toute l’infrastructure et vérifier la santé \\
+\texttt{terraform output -{}raw}\newline \texttt{health\_\allowbreak{}url} & Obtenir l’adresse de contrôle de santé \\
+\texttt{.\allowbreak{}/\allowbreak{}destroy.\allowbreak{}sh} & Détruire l’infrastructure et contrôler les ressources restantes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Les identifiants du Learner Lab sont mis à jour dans l’environnement avant toute commande et ne sont jamais enregistrés dans le dépôt.
+
+\begin{infobox}
+\textbf{Séance type.} Mettre à jour les identifiants du lab, vérifier l’identité avec \texttt{aws sts get-{}caller-{}identity}, lancer \texttt{.\allowbreak{}/\allowbreak{}rebuild.\allowbreak{}sh -{}-{}yes}, contrôler l’adresse de santé, puis terminer par \texttt{.\allowbreak{}/\allowbreak{}destroy.\allowbreak{}sh} afin de ne pas consommer de crédit.
+\end{infobox}
+
+\chapter{Organisation du dépôt}
+
+Le dépôt \cite{w11} sépare l’application, l’infrastructure et les scripts. Chaque partie possède son \texttt{README}, complété par \texttt{RDS.\allowbreak{}md} et \texttt{S3.\allowbreak{}md}.
+
+\begin{Verbatim}[frame=single,fontsize=\footnotesize]
+art-gallery-aws/
+  frontend/ application Next.js
+  backend/ API NestJS
+  infra/ code Terraform
+    modules/ network, security, compute, secrets, alb,
+              rds, queue, asg, monitoring
+  scripts/ bootstrap.sh, rebuild.sh, destroy.sh
+  seed/ gallery.sql (donnees initiales)
+\end{Verbatim}
+
+Les fichiers sensibles (\texttt{terraform.\allowbreak{}tfvars}, \texttt{backend.\allowbreak{}hcl}, \texttt{*.\allowbreak{}tfstate}, \texttt{*.\allowbreak{}pem}, \texttt{.\allowbreak{}env*}) sont exclus par \texttt{.\allowbreak{}gitignore} et ne figurent jamais dans l’historique.
+
+\chapter{Variables Terraform principales}
+
+Le Tableau~\ref{tab:C.1} liste les variables à renseigner avant le déploiement.
+
+\begin{table}[H]
+\caption{Variables à renseigner avant le déploiement}\label{tab:C.1}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.371\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.629\linewidth-2\tabcolsep\relax}@{}}
+\rowcolor{navy}\thd{Variable} & \thd{Rôle} \\
+\texttt{unique\_\allowbreak{}suffix} & Suffixe rendant uniques les noms de buckets \\
+\texttt{alarm\_\allowbreak{}email} & Adresse recevant les alertes \\
+\texttt{enable\_\allowbreak{}https} & Active le certificat et l’écouteur HTTPS \\
+\texttt{domain\_\allowbreak{}name},\newline \texttt{app\_\allowbreak{}subdomain} & Domaine de l’application \\
+\texttt{db\_\allowbreak{}snapshot\_\allowbreak{}identifier} & Snapshot à restaurer; vide pour partir de la graine SQL \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\chapter{Matrice de conformité au cahier des charges}
+
+Le Tableau~\ref{tab:D.1} confronte les exigences du cahier des charges à l’état du projet à sa clôture.
+
+\needspace{13\baselineskip}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{\dimexpr 0.247\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.567\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.186\linewidth-2\tabcolsep\relax}@{}}
+\caption{Conformité aux exigences du cahier des charges}\label{tab:D.1}\\
+\rowcolor{navy}\thd{Exigence} & \thd{Réalisation} & \thd{État} \\
+\endfirsthead
+\rowcolor{navy}\thd{Exigence} & \thd{Réalisation} & \thd{État} \\
+\endhead
+\bottomrule
+\endlastfoot
+Infrastructure en code & 70 ressources Terraform, 9 modules & \ok{Atteint} \\*
+Reconstruction par une commande & \texttt{rebuild.\allowbreak{}sh -{}-{}yes}, 13 min 23 s & \ok{Atteint} \\*
+Services obligatoires (§4.1) & IAM, VPC, groupes de sécurité, EC2, EBS, ALB, ASG, RDS, S3, CloudWatch & \ok{Atteint} \\*
+Services optionnels (§4.2) & Route 53, SNS, SQS, Lambda, Boto3 & \ok{Atteint} \\
+Services hors liste justifiés & ACM, SSM Parameter Store (Tableau~\ref{tab:2.12}) & \ok{Atteint} \\
+Haute disponibilité & Deux zones, ASG, remplacement en 53 s & \ok{Atteint} \\
+Sauvegarde et restauration & Sauvegardes 7 jours, snapshot, T6 & \ok{Atteint} \\
+Supervision & 4 alarmes, tableau de bord, alertes e-mail & \ok{Atteint} \\
+Sécurité et secrets & SSM, groupes chaînés, bcrypt & \ok{Atteint} \\
+Test de charge & k6, 100 utilisateurs, p95 1,08 s & \ok{Atteint} \\
+Rapport d’incident & Guide de diagnostic (section 4.5) et rapport d'incident (Annexe E) & \ok{Atteint} \\*
+Budget de 50 USD & Coût horaire estimé et maîtrisé & \ok{Atteint} \\*
+Rapport et soutenance & Rapport final rédigé, soutenance préparée & \ok{Atteint} \\
+\end{longtable}
+\chapter{Rapport d'incident : arrêt de l'instance RDS \texttt{art-gallery-db}}
+\label{sec:annexe-incident}
+Ce rapport d’incident illustre la démarche d’exploitation appliquée lors de l’arrêt de la base RDS \texttt{art-gallery-db} (section~\ref{sec:4.4.3}), conformément au plan retenu en section~\ref{sec:4.6}.
+
+\needspace{13\baselineskip}
+\begin{longtable}{@{}|>{\raggedright\arraybackslash}p{\dimexpr 0.25\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.75\linewidth-2\tabcolsep-1.33\arrayrulewidth\relax}|@{}}
+\caption{Rapport d’incident — Simulation d’arrêt de la base RDS}\label{tab:annexe-incident}\\
+\hline
+\rowcolor{navy}\thd{Rubrique} & \thd{Synthèse} \\ \hline
+\endfirsthead
+\hline
+\rowcolor{navy}\thd{Rubrique} & \thd{Synthèse} \\ \hline
+\endhead
+Date / Contexte & 27 décembre 2026 — arrêt de l’instance \texttt{art-gallery-db} depuis la console AWS (\texttt{Stopping}). \\* \hline
+Sévérité & Majeure — indisponibilité applicative (\texttt{502 Bad Gateway} sur l’ALB). \\* \hline
+Chronologie & 1. Arrêt de \texttt{art-gallery-db}. 2. Échec des contrôles de santé ALB et réponses \texttt{502}. 3. Déclenchement de l’alarme \texttt{art-gallery-alb-unhealthy-hosts} et notifications SNS. 4. Remplacement/terminaison d’instances ASG sans rétablir le service. 5. Reconstruction et restauration depuis snapshot via \texttt{apply.sh}. \\* \hline
+Détection & Alarme CloudWatch \texttt{art-gallery-alb-unhealthy-hosts}, courriels SNS et vérification \texttt{/\allowbreak{}api/\allowbreak{}health}. \\* \hline
+Cause racine & Base RDS en mono-AZ indisponible ; l’Auto Scaling Group remplace les EC2 mais ne corrige pas une panne de persistance. \\* \hline
+Correction & Restauration de la base à partir d’un snapshot (\texttt{db\_snapshot\_identifier}) avec \texttt{apply.sh}, puis contrôle du catalogue. \\* \hline
+Mesures préventives & Ajouter une alarme dédiée aux événements RDS, distinguer l’état DB dans \texttt{/\allowbreak{}api/\allowbreak{}health} et conserver la procédure de restauration snapshot testée. \\* \hline
+\end{longtable}
